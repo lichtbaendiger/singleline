@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Singleline-Konverter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1e21);--ink:light-dark(#0b0b0c,#ececee);--mute:light-dark(#5b5e66,#9a9ca3);--line:light-dark(#cfd1d5,#2e3035);--acc:#ff4f00;--blue:light-dark(#1f5fd1,#6ea0ff);--stage:light-dark(#ffffff,#0e0f11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;margin:0;line-height:1.05}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em}
+header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.file{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<header>
+  <div>
+    <h1>Singleline-Konverter</h1>
+    <p>Bild rein, eine einzige Linie ohne Absetzen raus. Für Stickmaschine, Plotter oder Lasergravur.</p>
+  </div>
+  <label class="file">Bild laden (JPG, PNG, SVG)
+    <input id="file" type="file" accept="image/png,image/jpeg,image/svg+xml,.svg,.png,.jpg,.jpeg">
+  </label>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 max(4vw,16px) 24px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.view{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;position:sticky;top:12px}
+@media(max-width:900px){.view{position:static}}
+.stagewrap{display:flex;justify-content:center;background:var(--stage);border-radius:10px;padding:12px;min-height:260px;align-items:center}
+#stage{position:relative;width:100%;max-height:68vh;aspect-ratio:3/2}
+#stage canvas,#stage svg{position:absolute;inset:0;width:100%;height:100%}
+#bgc{opacity:.28;image-rendering:pixelated;filter:var(--bgf)}
+:root{--bgf:none}
+#drop{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--acc) 16%,transparent);border:3px dashed var(--acc);border-radius:10px;font-weight:600}
+.dragging #drop{display:grid}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+#status{color:var(--mute);font-size:14px;margin-inline-start:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
+.stats div{background:var(--panel);padding:8px 12px}
+.stats b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--mute)}
+.stats .warn b{color:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+#sample{font-size:13px;color:var(--mute);margin:8px 2px 0}
+</style>
+<main>
+<section class="view" aria-label="Vorschau">
+  <div class="stagewrap">
+    <div id="stage">
+      <canvas id="bgc"></canvas>
+      <svg id="out" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="drop">Bild hier ablegen</div>
+    </div>
+  </div>
+  <p id="sample">Beispielbild. Lade dein eigenes Bild hoch oder zieh es hierher.</p>
+  <div class="legend">
+    <span><i style="background:var(--ink)"></i>Linie</span>
+    <span><i style="background:var(--acc)"></i>nachgestickt (Rückweg)</span>
+    <span><i style="background:var(--blue)"></i>Verbindung (Brücke)</span>
+    <span><i style="background:#1fa35b;width:10px;height:10px;border-radius:50%"></i>Start</span>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <button class="btn main" id="save" type="button">SVG speichern</button>
+    <button class="btn" id="copy" type="button">SVG kopieren</button>
+    <button class="btn" id="play" type="button">Stickweg abspielen</button>
+    <span id="status" role="status"></span>
+  </div>
+</section>
+
+<style>
+.ctl{display:grid;gap:12px}
+fieldset{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 16px 14px;margin:0}
+legend{font-weight:600;padding:0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-top:8px}
+.row label{font-size:15px}
+.row output{font-variant-numeric:tabular-nums;font-size:15px;color:var(--mute);min-width:3ch;text-align:end}
+.row input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
+.row small{grid-column:1/-1;color:var(--mute);font-size:13px;line-height:1.35}
+.check{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+.inline{display:flex;gap:8px;align-items:center}
+.inline .btn{min-height:36px;padding:0 12px;font-size:14px}
+</style>
+<section class="ctl" aria-label="Einstellungen">
+  <fieldset>
+    <legend>1 · Bild erfassen</legend>
+    <div class="row"><label for="res">Arbeitsauflösung (px)</label><output for="res"></output>
+      <input id="res" type="range" min="150" max="1000" step="10" value="450">
+      <small>Mehr = feinere Details, aber langsamer.</small></div>
+    <div class="row"><label for="blur">Weichzeichnen</label><output for="blur"></output>
+      <input id="blur" type="range" min="0" max="4" step="1" value="1"></div>
+    <div class="row"><label for="thr">Schwellwert</label><output for="thr"></output>
+      <input id="thr" type="range" min="1" max="254" step="1" value="128">
+      <div class="inline" style="grid-column:1/-1"><button class="btn" id="otsu" type="button">Automatisch</button><small>Grenze zwischen Schwarz und Weiß.</small></div></div>
+    <label class="check"><input id="inv" type="checkbox">Invertieren (helle Linien auf dunklem Grund)</label>
+    <div class="row"><label for="close">Lücken schließen</label><output for="close"></output>
+      <input id="close" type="range" min="0" max="6" step="1" value="1"></div>
+    <div class="row"><label for="minArea">Flecken entfernen bis (px)</label><output for="minArea"></output>
+      <input id="minArea" type="range" min="0" max="500" step="5" value="20"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2 · Linien finden</legend>
+    <div class="row" style="grid-template-columns:1fr"><label for="mode">Linienart</label>
+      <select id="mode">
+        <option value="center">Mittellinie (für Strichzeichnungen)</option>
+        <option value="outline">Umriss (für gefüllte Flächen)</option>
+      </select></div>
+    <div class="row"><label for="spur">Kurze Ästchen entfernen (px)</label><output for="spur"></output>
+      <input id="spur" type="range" min="0" max="40" step="1" value="6">
+      <small>Entfernt Stummel, die beim Skelettieren an Ecken entstehen.</small></div>
+    <div class="row"><label for="rdp">Vereinfachen (px)</label><output for="rdp"></output>
+      <input id="rdp" type="range" min="0" max="4" step="0.1" value="0.8"></div>
+    <div class="row"><label for="smooth">Glätten (Durchgänge)</label><output for="smooth"></output>
+      <input id="smooth" type="range" min="0" max="4" step="1" value="2"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3 · Zu einer Linie verbinden</legend>
+    <label class="check"><input id="bridge" type="checkbox" checked>Getrennte Teile mit kürzesten Brücken verbinden</label>
+    <div class="row" style="grid-template-columns:1fr"><label for="euler">Ungerade Knotenpunkte</label>
+      <select id="euler">
+        <option value="min">Minimal nachsticken (kürzester Rückweg)</option>
+        <option value="double">Jede Linie doppelt (Redwork)</option>
+      </select>
+      <small>Wo sich der Weg nicht schließen lässt, wird entlang vorhandener Linien zurückgestickt.</small></div>
+    <label class="check"><input id="closed" type="checkbox">Ende am Startpunkt</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>4 · Ausgabe</legend>
+    <div class="row"><label for="width">Breite (mm)</label><output for="width"></output>
+      <input id="width" type="range" min="20" max="300" step="1" value="100"></div>
+    <div class="row"><label for="stitch">Stichlänge (mm, 0 = glatte Linie)</label><output for="stitch"></output>
+      <input id="stitch" type="range" min="0" max="6" step="0.1" value="0">
+      <small>Mit Wert &gt; 0 liegt in der SVG an jeder Einstichstelle ein Punkt.</small></div>
+    <div class="row" style="grid-template-columns:1fr"><label for="bg">Hintergrund in der Vorschau</label>
+      <select id="bg">
+        <option value="orig">Originalbild</option>
+        <option value="bw">Schwarzweiß</option>
+        <option value="skel">Skelett</option>
+        <option value="none">Keiner</option>
+      </select></div>
+    <label class="check"><input id="colors" type="checkbox" checked>Rückwege und Brücken farbig zeigen</label>
+  </fieldset>
+</section>
+</main>
+
+<style>
+.how{background:var(--ink);color:var(--bg);padding:32px max(4vw,16px)}
+.how h2{font-size:clamp(24px,3vw,32px);margin-bottom:16px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;max-width:1240px}
+.steps div{border-top:2px solid var(--acc);padding-top:10px}
+.steps b{display:block;font-weight:600;margin-bottom:4px}
+.steps p{margin:0;font-size:15px;opacity:.8}
+.how .tip{margin:20px 0 0;max-width:70ch;opacity:.8;font-size:15px}
+</style>
+<section class="how">
+  <h2>So entsteht die eine Linie</h2>
+  <div class="steps">
+    <div><b>Schwarzweiß</b><p>Das Bild wird verkleinert, weichgezeichnet und per Schwellwert in Schwarz und Weiß geteilt.</p></div>
+    <div><b>Skelett</b><p>Zhang-Suen-Ausdünnung reduziert jeden Strich auf eine 1 px breite Mittellinie (oder den Umriss).</p></div>
+    <div><b>Graph</b><p>Enden und Kreuzungen werden Knoten, die Striche dazwischen Kanten. Stummel fallen weg.</p></div>
+    <div><b>Brücken</b><p>Getrennte Teile werden über einen minimalen Spannbaum mit den kürzesten Geraden verbunden.</p></div>
+    <div><b>Eulerweg</b><p>Ungerade Knoten werden über kürzeste Wege gepaart und doppelt gefahren; Hierholzer liefert den durchgehenden Weg.</p></div>
+  </div>
+  <p class="tip">Die SVG enthält genau einen Pfad. In Inkscape mit der Erweiterung Ink/Stitch als Laufstich (oder Dreifachstich) einstellen und als PES, DST, JEF usw. exportieren.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PAD=8;
+const ids=['res','blur','thr','close','minArea','spur','rdp','smooth','width','stitch'];
+const sel=['mode','euler','bg'], chk=['inv','bridge','closed','colors'];
+let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
+const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
+const bgc=$('bgc'), bctx=bgc.getContext('2d'), out=$('out'), stage=$('stage');
+
+const P=()=>{const o={};ids.forEach(i=>o[i]=+$(i).value);sel.forEach(i=>o[i]=$(i).value);chk.forEach(i=>o[i]=$(i).checked);return o};
+const showOut=()=>ids.forEach(i=>{$(i).nextElementSibling&&0;document.querySelector(`output[for=${i}]`).textContent=$(i).value});
+const status=t=>$('status').textContent=t;
+
+/* ---------- Bildverarbeitung ---------- */
+function boxBlur(g,w,h,r){
+  if(!r)return g;
+  const t=new Float32Array(w*h),o=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx>=0&&xx<w){s+=g[y*w+xx];n++}}t[y*w+x]=s/n}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy>=0&&yy<h){s+=t[yy*w+x];n++}}o[y*w+x]=s/n}
+  return o;
+}
+function otsu(g){
+  const h=new Float64Array(256);for(const v of g)h[Math.max(0,Math.min(255,v|0))]++;
+  const n=g.length;let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];
+  let sB=0,wB=0,best=0,t=128;
+  for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;t=i}}
+  return t;
+}
+function morph(b,W,H,r,isMax){
+  const t=new Uint8Array(W*H),o=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=isMax?0:1;for(let k=-r;k<=r;k++){const xx=x+k,p=(xx<0||xx>=W)?0:b[y*W+xx];if(isMax){if(p){v=1;break}}else if(!p){v=0;break}}t[y*W+x]=v}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=isMax?0:1;for(let k=-r;k<=r;k++){const yy=y+k,p=(yy<0||yy>=H)?0:t[yy*W+x];if(isMax){if(p){v=1;break}}else if(!p){v=0;break}}o[y*W+x]=v}
+  return o;
+}
+function removeSmall(b,W,H,min){
+  if(!min)return b;
+  const lab=new Uint8Array(W*H),st=[];
+  for(let i=0;i<W*H;i++){if(!b[i]||lab[i])continue;const comp=[];st.push(i);lab[i]=1;
+    while(st.length){const p=st.pop();comp.push(p);const x=p%W,y=(p/W)|0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const q=yy*W+xx;if(b[q]&&!lab[q]){lab[q]=1;st.push(q)}}}
+    if(comp.length<min)for(const p of comp)b[p]=0;}
+  return b;
+}
+function thin(b,W,H){
+  let changed=true;const del=[];
+  while(changed){changed=false;
+    for(let pass=0;pass<2;pass++){del.length=0;
+      for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!b[i])continue;
+        const p2=b[i-W],p3=b[i-W+1],p4=b[i+1],p5=b[i+W+1],p6=b[i+W],p7=b[i+W-1],p8=b[i-1],p9=b[i-W-1];
+        const B=p2+p3+p4+p5+p6+p7+p8+p9;if(B<2||B>6)continue;
+        const A=(!p2&&p3)+(!p3&&p4)+(!p4&&p5)+(!p5&&p6)+(!p6&&p7)+(!p7&&p8)+(!p8&&p9)+(!p9&&p2);if(A!==1)continue;
+        if(pass===0){if(p2&&p4&&p6)continue;if(p4&&p6&&p8)continue}else{if(p2&&p4&&p8)continue;if(p2&&p6&&p8)continue}
+        del.push(i)}
+      if(del.length){changed=true;for(const i of del)b[i]=0}}}
+  return b;
+}
+
+/* ---------- Graph ---------- */
+const plen=p=>{let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s};
+function buildGraph(b,W,H){
+  const N=W*H,nb=new Array(N),pix=[];
+  for(let i=0;i<N;i++)if(b[i])pix.push(i);
+  for(const i of pix){const l=[];
+    if(b[i-1])l.push(i-1);if(b[i+1])l.push(i+1);if(b[i-W])l.push(i-W);if(b[i+W])l.push(i+W);
+    if(b[i-W-1]&&!b[i-1]&&!b[i-W])l.push(i-W-1);if(b[i-W+1]&&!b[i+1]&&!b[i-W])l.push(i-W+1);
+    if(b[i+W-1]&&!b[i-1]&&!b[i+W])l.push(i+W-1);if(b[i+W+1]&&!b[i+1]&&!b[i+W])l.push(i+W+1);
+    nb[i]=l}
+  const isN=new Uint8Array(N);for(const i of pix)if(nb[i].length!==2)isN[i]=1;
+  const par=new Int32Array(N);for(const i of pix)par[i]=i;
+  const find=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  for(const i of pix)if(isN[i])for(const j of nb[i])if(isN[j]){const a=find(i),c=find(j);if(a!==c)par[a]=c}
+  const nodeOf=new Int32Array(N).fill(-1),nodes=[],acc=new Map();
+  for(const i of pix)if(isN[i]){const r=find(i);let id=acc.get(r);if(id===undefined){id=nodes.length;acc.set(r,id);nodes.push({x:0,y:0,n:0})}
+    nodeOf[i]=id;const nd=nodes[id];nd.x+=i%W;nd.y+=(i/W)|0;nd.n++}
+  for(const n of nodes){n.x/=n.n;n.y/=n.n}
+  const edges=[],vis=new Uint8Array(N);
+  const trace=(n,m)=>{const pts=[];let prev=n,cur=m;
+    while(!isN[cur]){vis[cur]=1;pts.push([cur%W,(cur/W)|0]);const a=nb[cur],nx=a[0]===prev?a[1]:a[0];prev=cur;cur=nx;if(vis[cur]&&!isN[cur])break}
+    if(!isN[cur]){const id=nodes.length;nodes.push({x:cur%W,y:(cur/W)|0});isN[cur]=1;nodeOf[cur]=id}
+    const A=nodes[nodeOf[n]],B=nodes[nodeOf[cur]];
+    edges.push({a:nodeOf[n],b:nodeOf[cur],pts:[[A.x,A.y],...pts,[B.x,B.y]],kind:'line'})};
+  for(const i of pix)if(isN[i])for(const j of nb[i])if(!isN[j]&&!vis[j])trace(i,j);
+  for(const i of pix)if(!isN[i]&&!vis[i]){const id=nodes.length;nodes.push({x:i%W,y:(i/W)|0});isN[i]=1;nodeOf[i]=id;vis[i]=1;trace(i,nb[i][0])}
+  for(const e of edges)e.len=plen(e.pts);
+  return{nodes,edges:edges.filter(e=>!(e.a===e.b&&e.len<3))};
+}
+function degrees(n,edges){const d=new Int32Array(n);for(const e of edges){d[e.a]++;d[e.b]++}return d}
+function mergeDeg2(nodes,edges){
+  const inc=nodes.map(()=>[]);edges.forEach((e,k)=>{inc[e.a].push(k);inc[e.b].push(k)});
+  const rep=(l,a,b)=>{const i=l.indexOf(a);if(i>=0)l[i]=b};
+  for(let v=0;v<nodes.length;v++){const l=inc[v];if(l.length!==2||l[0]===l[1])continue;
+    const e1=edges[l[0]],e2=edges[l[1]];if(e1.kind!==e2.kind)continue;
+    const p1=e1.b===v?e1.pts:e1.pts.slice().reverse(),o1=e1.b===v?e1.a:e1.b;
+    const p2=e2.a===v?e2.pts:e2.pts.slice().reverse(),o2=e2.a===v?e2.b:e2.a;
+    const ne={a:o1,b:o2,pts:p1.concat(p2.slice(1)),kind:e1.kind};ne.len=e1.len+e2.len;
+    e1.dead=e2.dead=true;const k=edges.push(ne)-1;
+    rep(inc[o1],l[0],k);rep(inc[o2],l[1],k);inc[v]=[]}
+  return edges.filter(e=>!e.dead);
+}
+function prune(nodes,edges,L){
+  for(let r=0;r<6&&L>0;r++){const d=degrees(nodes.length,edges);
+    const k=edges.filter(e=>{if(e.a===e.b)return true;const s=d[e.a]===1||d[e.b]===1,m=Math.max(d[e.a],d[e.b]);
+      if(s&&m>=3&&e.len<L)return false;if(d[e.a]===1&&d[e.b]===1&&e.len<Math.min(L,3))return false;return true});
+    if(k.length===edges.length)break;edges=mergeDeg2(nodes,k)}
+  return edges;
+}
+function rdp(p,eps){
+  if(p.length<3||eps<=0)return p;
+  const keep=new Uint8Array(p.length);keep[0]=keep[p.length-1]=1;const st=[[0,p.length-1]];
+  while(st.length){const[a,b]=st.pop();const[ax,ay]=p[a],[bx,by]=p[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);let md=0,mi=-1;
+    for(let i=a+1;i<b;i++){const d=L>1e-9?Math.abs((p[i][0]-ax)*dy-(p[i][1]-ay)*dx)/L:Math.hypot(p[i][0]-ax,p[i][1]-ay);if(d>md){md=d;mi=i}}
+    if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  return p.filter((_,i)=>keep[i]);
+}
+function chaikin(p,n){
+  for(let k=0;k<n;k++){if(p.length<3)return p;const q=[p[0]];
+    for(let i=0;i<p.length-1;i++){const[x0,y0]=p[i],[x1,y1]=p[i+1];q.push([.75*x0+.25*x1,.75*y0+.25*y1],[.25*x0+.75*x1,.25*y0+.75*y1])}
+    q.push(p[p.length-1]);p=q}
+  return p;
+}
+function unionComps(nN,edges){
+  const par=new Int32Array(nN);for(let i=0;i<nN;i++)par[i]=i;
+  const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  for(const e of edges){const a=f(e.a),b=f(e.b);if(a!==b)par[a]=b}
+  const d=degrees(nN,edges),cid=new Int32Array(nN).fill(-1),map=new Map();
+  for(let v=0;v<nN;v++)if(d[v]){const r=f(v);if(!map.has(r))map.set(r,map.size);cid[v]=map.get(r)}
+  return{cid,count:map.size,deg:d};
+}
+function addBridges(nodes,edges){
+  const{cid,count,deg}=unionComps(nodes.length,edges);
+  if(count<=1)return{edges,n:0};
+  let total=0;for(const e of edges)total+=e.pts.length;
+  const stride=Math.max(1,Math.ceil(total/3000)),C=[];
+  for(let v=0;v<nodes.length;v++)if(deg[v])C.push({x:nodes[v].x,y:nodes[v].y,c:cid[v],node:v});
+  edges.forEach((e,k)=>{for(let i=stride;i<e.pts.length-1;i+=stride)C.push({x:e.pts[i][0],y:e.pts[i][1],c:cid[e.a],node:-1,e:k,i})});
+  const n=C.length,best=new Float64Array(n).fill(Infinity),from=new Int32Array(n).fill(-1),inT=new Uint8Array(n);
+  const by=Array.from({length:count},()=>[]);C.forEach((c,i)=>by[c.c].push(i));
+  const add=c=>{for(const i of by[c])inT[i]=1;for(const i of by[c]){const a=C[i];for(let j=0;j<n;j++){if(inT[j])continue;const d=(C[j].x-a.x)**2+(C[j].y-a.y)**2;if(d<best[j]){best[j]=d;from[j]=i}}}};
+  add(C[0].c);const links=[];
+  for(let done=1;done<count;done++){let m=-1,md=Infinity;for(let j=0;j<n;j++)if(!inT[j]&&best[j]<md){md=best[j];m=j}links.push([from[m],m]);add(C[m].c)}
+  const req=new Map();for(const l of links)for(const i of l){const c=C[i];if(c.node<0){if(!req.has(c.e))req.set(c.e,new Set());req.get(c.e).add(c.i)}}
+  const res=new Map();
+  for(const[k,set]of req){const e=edges[k],idx=[...set].sort((a,b)=>a-b);let pi=0,pn=e.a;const pieces=[];
+    for(const i of idx){const id=nodes.push({x:e.pts[i][0],y:e.pts[i][1]})-1;res.set(k+':'+i,id);pieces.push({a:pn,b:id,pts:e.pts.slice(pi,i+1),kind:e.kind});pi=i;pn=id}
+    pieces.push({a:pn,b:e.b,pts:e.pts.slice(pi),kind:e.kind});for(const p of pieces)p.len=plen(p.pts);e.dead=true;edges.push(...pieces)}
+  const nodeFor=c=>c.node>=0?c.node:res.get(c.e+':'+c.i);
+  for(const[p,q]of links){const A=nodeFor(C[p]),B=nodeFor(C[q]);const pts=[[nodes[A].x,nodes[A].y],[nodes[B].x,nodes[B].y]];edges.push({a:A,b:B,pts,kind:'bridge',len:plen(pts)})}
+  return{edges:edges.filter(e=>!e.dead),n:links.length};
+}
+function dijkstra(src,nN,inc,edges){
+  const dist=new Float64Array(nN).fill(Infinity),pe=new Int32Array(nN).fill(-1),h=[];dist[src]=0;
+  const push=(d,v)=>{h.push([d,v]);let i=h.length-1;while(i>0){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}};
+  const pop=()=>{const t=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<h.length&&h[a][0]<h[m][0])m=a;if(b<h.length&&h[b][0]<h[m][0])m=b;if(m===i)break;[h[m],h[i]]=[h[i],h[m]];i=m}}return t};
+  push(0,src);
+  while(h.length){const[d,v]=pop();if(d>dist[v])continue;for(const k of inc[v]){const e=edges[k],w=e.a===v?e.b:e.a,nd=d+e.len;if(nd<dist[w]){dist[w]=nd;pe[w]=k;push(nd,w)}}}
+  return{dist,pe};
+}
+function eulerize(nodes,edges,opt){
+  const nN=nodes.length;
+  if(opt.euler==='double'){const dups=edges.map(e=>({...e,kind:'dup',base:e.kind}));return{edges:edges.concat(dups)}}
+  const{cid,count,deg}=unionComps(nN,edges);
+  const inc=nodes.map(()=>[]);edges.forEach((e,k)=>{inc[e.a].push(k);inc[e.b].push(k)});
+  const odd=Array.from({length:count},()=>[]);for(let v=0;v<nN;v++)if(deg[v]&1)odd[cid[v]].push(v);
+  const dups=[];
+  for(const list of odd){const k=list.length;if(!k)continue;
+    const D=[],PE=[];for(const s of list){const r=dijkstra(s,nN,inc,edges);D.push(list.map(t=>r.dist[t]));PE.push(r.pe)}
+    const pairs=[];for(let i=0;i<k;i++)for(let j=i+1;j<k;j++)pairs.push([D[i][j],i,j]);pairs.sort((a,b)=>a[0]-b[0]);
+    const used=new Uint8Array(k),M=[];for(const[d,i,j]of pairs){if(used[i]||used[j]||!isFinite(d))continue;used[i]=used[j]=1;M.push([i,j])}
+    for(let round=0;round<8;round++){let imp=false;
+      for(let a=0;a<M.length;a++)for(let b=a+1;b<M.length;b++){const[i,j]=M[a],[p,q]=M[b],c0=D[i][j]+D[p][q],c1=D[i][p]+D[j][q],c2=D[i][q]+D[j][p];
+        if(c1<c0-1e-9&&c1<=c2){M[a]=[i,p];M[b]=[j,q];imp=true}else if(c2<c0-1e-9){M[a]=[i,q];M[b]=[j,p];imp=true}}
+      if(!imp)break}
+    if(!opt.closed&&M.length){let mi=0;M.forEach((m,i)=>{if(D[m[0]][m[1]]>D[M[mi][0]][M[mi][1]])mi=i});M.splice(mi,1)}
+    for(const[i,j]of M){const a=list[i];let v=list[j];const pe=PE[i];let guard=0;
+      while(v!==a&&guard++<1e6){const e=edges[pe[v]];dups.push({...e,kind:'dup',base:e.kind});v=e.a===v?e.b:e.a}}}
+  return{edges:edges.concat(dups)};
+}
+function hierholzer(nodes,edges){
+  const nN=nodes.length,inc=nodes.map(()=>[]);edges.forEach((e,k)=>{inc[e.a].push(k);inc[e.b].push(k)});
+  const{cid,count,deg}=unionComps(nN,edges);
+  const starts=new Array(count).fill(-1);
+  for(let v=0;v<nN;v++){if(!deg[v])continue;const c=cid[v],s=starts[c];
+    const sc=u=>(deg[u]&1?-1e9:0)+nodes[u].x+nodes[u].y;if(s<0||sc(v)<sc(s))starts[c]=v}
+  const used=new Uint8Array(edges.length),ptr=new Int32Array(nN),runs=[];
+  starts.sort((a,b)=>(nodes[a].x+nodes[a].y)-(nodes[b].x+nodes[b].y));
+  for(const s of starts){const st=[[s,-1]],o=[];
+    while(st.length){const[v,ein]=st[st.length-1],l=inc[v];while(ptr[v]<l.length&&used[l[ptr[v]]])ptr[v]++;
+      if(ptr[v]<l.length){const k=l[ptr[v]];used[k]=1;const e=edges[k];st.push([e.a===v?e.b:e.a,k])}
+      else{st.pop();if(ein>=0)o.push([ein,v])}}
+    o.reverse();runs.push(o.map(([k,v])=>{const e=edges[k];return{e,fwd:e.b===v&&!(e.a===v&&false)}}))}
+  return runs;
+}
+function vectorize(gray,w,h,o){
+  const g=boxBlur(gray,w,h,o.blur),W=w+2*PAD,H=h+2*PAD;
+  let b=new Uint8Array(W*H);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=g[y*w+x];b[(y+PAD)*W+x+PAD]=o.inv?(v>o.thr?1:0):(v<o.thr?1:0)}
+  if(o.close)b=morph(morph(b,W,H,o.close,true),W,H,o.close,false);
+  removeSmall(b,W,H,o.minArea);
+  const bin=b.slice();
+  if(o.mode==='outline'){const e=new Uint8Array(W*H);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(b[i]&&(!b[i-1]||!b[i+1]||!b[i-W]||!b[i+W]))e[i]=1}b=e}
+  thin(b,W,H);
+  let{nodes,edges}=buildGraph(b,W,H);
+  edges=mergeDeg2(nodes,edges);
+  edges=prune(nodes,edges,o.spur);
+  for(const e of edges){e.pts=chaikin(rdp(e.pts,o.rdp),o.smooth);e.len=plen(e.pts)}
+  let nb=0;if(o.bridge){const r=addBridges(nodes,edges);edges=r.edges;nb=r.n}
+  const lenLine=edges.filter(e=>e.kind==='line').reduce((s,e)=>s+e.len,0),lenBridge=edges.filter(e=>e.kind==='bridge').reduce((s,e)=>s+e.len,0);
+  const all=eulerize(nodes,edges,o).edges;
+  const lenDup=all.filter(e=>e.kind==='dup').reduce((s,e)=>s+e.len,0);
+  const runs=hierholzer(nodes,all);
+  return{w,h,W,H,bin,skel:b,runs,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
+}
+
+/* ---------- Ausgabe ---------- */
+function resample(p,step){
+  if(!(step>0)||p.length<2)return p;
+  const q=[p[0]];let acc=0;
+  for(let i=1;i<p.length;i++){let[x0,y0]=p[i-1];const[x1,y1]=p[i];let seg=Math.hypot(x1-x0,y1-y0);
+    while(acc+seg>=step){const t=(step-acc)/seg;x0+=(x1-x0)*t;y0+=(y1-y0)*t;q.push([x0,y0]);seg=Math.hypot(x1-x0,y1-y0);acc=0}
+    acc+=seg;
+    if(i<p.length-1){const[x2,y2]=p[i+1],a1=Math.atan2(y1-p[i-1][1],x1-p[i-1][0]),a2=Math.atan2(y2-y1,x2-x1);let da=Math.abs(a2-a1);if(da>Math.PI)da=2*Math.PI-da;
+      if(da>0.5&&acc>step*0.3){q.push([x1,y1]);acc=0}}}
+  const L=p[p.length-1],Q=q[q.length-1];if(Math.hypot(L[0]-Q[0],L[1]-Q[1])>step*0.2)q.push(L);
+  return q;
+}
+const f2=v=>(Math.round(v*100)/100).toString();
+function render(r,o){
+  const sc=o.width/r.w,Wmm=o.width,Hmm=r.h*sc;
+  const T=p=>[(p[0]-PAD+.5)*sc,(p[1]-PAD+.5)*sc];
+  const lines=[],segs={line:[],dup:[],bridge:[]};
+  for(const run of r.runs){let pts=[];
+    for(const{e,fwd}of run){const p=(fwd?e.pts:e.pts.slice().reverse()).map(T);
+      segs[e.kind==='dup'?'dup':e.kind].push(p);pts=pts.length?pts.concat(p.slice(1)):p}
+    if(pts.length>1)lines.push(resample(pts,o.stitch))}
+  const d=lines.map(p=>'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
+  const sw=Math.max(.3,Wmm/300);
+  svgText=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(Wmm)}mm" height="${f2(Hmm)}mm" viewBox="0 0 ${f2(Wmm)} ${f2(Hmm)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(sw)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
+  stage.style.aspectRatio=`${r.w}/${r.h}`;
+  out.setAttribute('viewBox',`0 0 ${f2(Wmm)} ${f2(Hmm)}`);
+  const pd=a=>a.map(p=>'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
+  const col=o.colors,ink='var(--ink)';
+  const first=lines[0]?.[0],last=lines.at(-1)?.at(-1);
+  out.innerHTML=`<path d="${col?pd(segs.line):d}" fill="none" stroke="${ink}" stroke-width="${f2(sw*1.4)}" stroke-linecap="round" stroke-linejoin="round"/>`+
+    (col?`<path d="${pd(segs.bridge)}" fill="none" stroke="var(--blue)" stroke-width="${f2(sw*1.4)}" stroke-linecap="round" stroke-dasharray="${f2(sw*3)} ${f2(sw*2.5)}"/><path d="${pd(segs.dup)}" fill="none" stroke="var(--acc)" stroke-width="${f2(sw*.9)}" stroke-linecap="round" stroke-linejoin="round"/>`:'')+
+    `<path id="run" d="${d}" fill="none" stroke="var(--acc)" stroke-width="${f2(sw*2.2)}" stroke-linecap="round" stroke-linejoin="round" style="display:none"/>`+
+    (first?`<circle cx="${f2(first[0])}" cy="${f2(first[1])}" r="${f2(sw*3)}" fill="#1fa35b"/>`:'')+
+    (last&&o.closed===false?`<circle cx="${f2(last[0])}" cy="${f2(last[1])}" r="${f2(sw*2.2)}" fill="none" stroke="#1fa35b" stroke-width="${f2(sw)}"/>`:'')+
+    `<circle id="needle" r="${f2(sw*3)}" fill="var(--acc)" style="display:none"/>`;
+  const jumps=Math.max(0,lines.length-1),total=(r.lenLine+r.lenBridge+r.lenDup)*sc;
+  let stitches=0;if(o.stitch>0)for(const l of lines)stitches+=l.length;
+  const st=[
+    [lines.length?jumps:'–','Absetzer',jumps>0],
+    [Math.round(total)+' mm','Gesamtweg'],
+    [r.lenLine?Math.round(r.lenDup/(r.lenLine+r.lenBridge)*100)+' %':'–','nachgestickt'],
+    [r.nb,'Brücken'],
+    [o.stitch>0?stitches.toLocaleString('de-DE'):r.edgesN,o.stitch>0?'Stiche':'Linienstücke'],
+    [f2(Wmm)+'×'+f2(Hmm),'mm']];
+  $('stats').innerHTML=st.map(s=>`<div class="${s[2]?'warn':''}"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  drawBg(r,o);
+}
+function drawBg(r,o){
+  r=r||lastRes;if(!r)return;o=o||P();
+  bgc.width=r.w;bgc.height=r.h;
+  if(o.bg==='orig'&&src){bctx.fillStyle='#fff';bctx.fillRect(0,0,r.w,r.h);bctx.drawImage(src,0,0,r.w,r.h);bgc.style.opacity='.28';return}
+  bgc.style.opacity=o.bg==='none'?'0':'.35';
+  if(o.bg==='none')return;
+  const a=o.bg==='skel'?r.skel:r.bin,img=bctx.createImageData(r.w,r.h),ink=o.bg==='skel'?[255,79,0]:[0,0,0];
+  for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const on=a[(y+PAD)*r.W+x+PAD],k=(y*r.w+x)*4;
+    if(on){img.data[k]=ink[0];img.data[k+1]=ink[1];img.data[k+2]=ink[2];img.data[k+3]=255}else{img.data[k+3]=0}}
+  bctx.putImageData(img,0,0);
+}
+
+/* ---------- Ablauf ---------- */
+function raster(o){
+  const W0=src.naturalWidth||src.width,H0=src.naturalHeight||src.height,s=o.res/Math.max(W0,H0);
+  const w=Math.max(8,Math.round(W0*s)),h=Math.max(8,Math.round(H0*s));
+  cv.width=w;cv.height=h;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(src,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data,g=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];
+  lastGray={g,w,h};return lastGray;
+}
+function process(){
+  if(!src)return;
+  const o=P(),t0=performance.now();
+  try{const{g,w,h}=raster(o);lastRes=vectorize(g,w,h,o);render(lastRes,o);
+    status(`Fertig in ${Math.round(performance.now()-t0)} ms`)}
+  catch(e){console.error(e);status('Fehler: '+e.message)}
+}
+function schedule(){stopPlay();clearTimeout(timer);status('Berechne …');timer=setTimeout(process,250)}
+function rerenderOnly(){if(lastRes){stopPlay();const o=P();render(lastRes,o)}}
+
+function loadURL(url,name){
+  const im=new Image();
+  im.onload=()=>{src=im;srcName=name;$('sample').textContent=name+' · '+im.naturalWidth+'×'+im.naturalHeight+' px';schedule()};
+  im.onerror=()=>status('Bild konnte nicht gelesen werden.');
+  im.src=url;
+}
+function loadFile(f){
+  if(!f)return;
+  const name=f.name.replace(/\.[^.]+$/,'')||'bild';
+  if(f.type==='image/svg+xml'||/\.svg$/i.test(f.name)){
+    f.text().then(t=>{const doc=new DOMParser().parseFromString(t,'image/svg+xml'),s=doc.documentElement;
+      if(s.nodeName.toLowerCase()!=='svg'){status('Keine gültige SVG-Datei.');return}
+      const vb=(s.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+      let w=parseFloat(s.getAttribute('width')),h=parseFloat(s.getAttribute('height'));
+      if(vb.length===4&&vb[2]>0&&vb[3]>0&&(!(w>0&&h>0)||/%/.test(s.getAttribute('width')||''))){w=vb[2];h=vb[3]}
+      if(!(w>0&&h>0)){w=h=1000}
+      if(!s.getAttribute('viewBox'))s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+      const k=2000/Math.max(w,h);s.setAttribute('width',w*k);s.setAttribute('height',h*k);
+      const blob=new Blob([new XMLSerializer().serializeToString(s)],{type:'image/svg+xml'});
+      loadURL(URL.createObjectURL(blob),name)});
+  }else loadURL(URL.createObjectURL(f),name);
+}
+function sample(){
+  const c=document.createElement('canvas');c.width=600;c.height=420;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,600,420);x.strokeStyle='#111';x.lineWidth=12;x.lineCap='round';x.lineJoin='round';
+  x.beginPath();x.moveTo(230,400);x.bezierCurveTo(240,320,215,270,230,205);x.stroke();
+  x.beginPath();x.moveTo(228,320);x.bezierCurveTo(180,300,150,320,140,350);x.bezierCurveTo(185,360,215,345,228,320);x.stroke();
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2-Math.PI/2;x.beginPath();x.ellipse(230+Math.cos(a)*55,140+Math.sin(a)*55,30,48,a+Math.PI/2,0,Math.PI*2);x.stroke()}
+  x.beginPath();x.arc(230,140,22,0,Math.PI*2);x.stroke();
+  x.beginPath();x.moveTo(460,190);x.bezierCurveTo(420,140,360,170,380,220);x.bezierCurveTo(395,255,440,280,460,310);x.bezierCurveTo(480,280,525,255,540,220);x.bezierCurveTo(560,170,500,140,460,190);x.stroke();
+  x.beginPath();x.moveTo(330,395);x.lineTo(560,395);x.stroke();
+  src=c;srcName='beispiel';
+}
+
+ids.forEach(i=>$(i).addEventListener('input',()=>{showOut();schedule()}));
+['mode','euler'].forEach(i=>$(i).addEventListener('change',schedule));
+['inv','bridge','closed'].forEach(i=>$(i).addEventListener('change',schedule));
+$('colors').addEventListener('change',rerenderOnly);
+$('bg').addEventListener('change',()=>drawBg());
+$('file').addEventListener('change',e=>loadFile(e.target.files[0]));
+$('otsu').addEventListener('click',()=>{if(!src)return;const o=P();const{g,w,h}=raster(o);$('thr').value=Math.min(254,Math.max(1,otsu(boxBlur(g,w,h,o.blur))));showOut();schedule()});
+const view=document.querySelector('.view');
+['dragenter','dragover'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();view.classList.add('dragging')}));
+['dragleave','drop'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!view.contains(e.relatedTarget))view.classList.remove('dragging')}));
+view.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+
+let dl=null;
+try{window.claude?.use?.('downloads').then(n=>dl=n).catch(()=>{})}catch(e){}
+$('save').addEventListener('click',async()=>{
+  if(!svgText)return;const fn=srcName+'-singleline.svg';
+  if(dl){try{await dl.save({filename:fn,data:svgText});status('Gespeichert: '+fn)}catch(e){status(e?.code==='declined'?'Speichern abgebrochen.':'Speichern hier nicht möglich – nutze „SVG kopieren“.')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svgText],{type:'image/svg+xml'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();status('Download gestartet.')}catch(e){status('Download blockiert – nutze „SVG kopieren“.')}
+});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(svgText);status('SVG-Code kopiert.')}catch(e){status('Kopieren nicht erlaubt.')}});
+
+function stopPlay(){cancelAnimationFrame(playing);playing=0;const r=$('run'),n=$('needle');if(r)r.style.display='none';if(n)n.style.display='none';$('play').textContent='Stickweg abspielen'}
+$('play').addEventListener('click',()=>{
+  if(playing){stopPlay();return}
+  const r=$('run'),n=$('needle');if(!r)return;
+  const L=r.getTotalLength();if(!L)return;
+  r.style.display='';n.style.display='';r.style.strokeDasharray=L+' '+L;$('play').textContent='Stopp';
+  const dur=Math.min(14000,Math.max(4000,L*8)),t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/dur),l=L*k;r.style.strokeDashoffset=L-l;const p=r.getPointAtLength(l);n.setAttribute('cx',p.x);n.setAttribute('cy',p.y);
+    if(k<1)playing=requestAnimationFrame(step);else{playing=0;$('play').textContent='Stickweg abspielen';n.style.display='none'}};
+  playing=requestAnimationFrame(step);
+});
+
+showOut();sample();process();
+}
+</script>
+</body>
+</html>
