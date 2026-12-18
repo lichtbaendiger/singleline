@@ -111,7 +111,8 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
       <input id="res" type="range" min="150" max="1000" step="10" value="450">
       <small>Mehr = feinere Details, aber langsamer.</small></div>
     <div class="row"><label for="blur">Weichzeichnen</label><output for="blur"></output>
-      <input id="blur" type="range" min="0" max="4" step="1" value="1"></div>
+      <input id="blur" type="range" min="0" max="4" step="1" value="0">
+      <small>Bei dünnen Linien auf 0 lassen, sonst verschwinden sie.</small></div>
     <div class="row"><label for="thr">Schwellwert</label><output for="thr"></output>
       <input id="thr" type="range" min="1" max="254" step="1" value="128">
       <div class="inline" style="grid-column:1/-1"><button class="btn" id="otsu" type="button">Automatisch</button><small>Grenze zwischen Schwarz und Weiß.</small></div></div>
@@ -132,6 +133,9 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row"><label for="spur">Kurze Ästchen entfernen (px)</label><output for="spur"></output>
       <input id="spur" type="range" min="0" max="40" step="1" value="6">
       <small>Entfernt Stummel, die beim Skelettieren an Ecken entstehen.</small></div>
+    <div class="row"><label for="junction">Kreuzungen zusammenfassen (px)</label><output for="junction"></output>
+      <input id="junction" type="range" min="0" max="40" step="1" value="18">
+      <small>Beim Ausdünnen zerfällt eine Kreuzung in zwei Gabelungen. Liegen sie näher als dieser Wert, werden sie wieder zu einer Kreuzung, durch die der Weg geradeaus fährt.</small></div>
     <div class="row"><label for="rdp">Vereinfachen (px)</label><output for="rdp"></output>
       <input id="rdp" type="range" min="0" max="4" step="0.1" value="0.8"></div>
     <div class="row"><label for="smooth">Glätten (Durchgänge)</label><output for="smooth"></output>
@@ -185,7 +189,8 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div><b>Skelett</b><p>Zhang-Suen-Ausdünnung reduziert jeden Strich auf eine 1 px breite Mittellinie (oder den Umriss).</p></div>
     <div><b>Graph</b><p>Enden und Kreuzungen werden Knoten, die Striche dazwischen Kanten. Stummel fallen weg.</p></div>
     <div><b>Brücken</b><p>Getrennte Teile werden über einen minimalen Spannbaum mit den kürzesten Geraden verbunden.</p></div>
-    <div><b>Eulerweg</b><p>Ungerade Knoten werden über kürzeste Wege gepaart und doppelt gefahren; Hierholzer liefert den durchgehenden Weg.</p></div>
+    <div><b>Eulerweg</b><p>Ungerade Knoten werden über kürzeste Wege gepaart und doppelt gefahren.</p></div>
+    <div><b>Geradeaus</b><p>An jeder Kreuzung werden die Linien so gepaart, dass der Weg möglichst gerade weiterläuft. Die entstehenden Schlaufen werden an der günstigsten Stelle zu einem Weg verbunden.</p></div>
   </div>
   <p class="tip">Die SVG enthält genau einen Pfad. In Inkscape mit der Erweiterung Ink/Stitch als Laufstich (oder Dreifachstich) einstellen und als PES, DST, JEF usw. exportieren.</p>
 </section>
@@ -194,7 +199,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
 {
 const $=id=>document.getElementById(id);
 const PAD=8;
-const ids=['res','blur','thr','close','minArea','spur','rdp','smooth','width','stitch'];
+const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','width','stitch'];
 const sel=['mode','euler','bg'], chk=['inv','bridge','closed','colors'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
@@ -368,20 +373,83 @@ function eulerize(nodes,edges,opt){
       while(v!==a&&guard++<1e6){const e=edges[pe[v]];dups.push({...e,kind:'dup',base:e.kind});v=e.a===v?e.b:e.a}}}
   return{edges:edges.concat(dups)};
 }
-function hierholzer(nodes,edges){
-  const nN=nodes.length,inc=nodes.map(()=>[]);edges.forEach((e,k)=>{inc[e.a].push(k);inc[e.b].push(k)});
-  const{cid,count,deg}=unionComps(nN,edges);
-  const starts=new Array(count).fill(-1);
-  for(let v=0;v<nN;v++){if(!deg[v])continue;const c=cid[v],s=starts[c];
-    const sc=u=>(deg[u]&1?-1e9:0)+nodes[u].x+nodes[u].y;if(s<0||sc(v)<sc(s))starts[c]=v}
-  const used=new Uint8Array(edges.length),ptr=new Int32Array(nN),runs=[];
-  starts.sort((a,b)=>(nodes[a].x+nodes[a].y)-(nodes[b].x+nodes[b].y));
-  for(const s of starts){const st=[[s,-1]],o=[];
-    while(st.length){const[v,ein]=st[st.length-1],l=inc[v];while(ptr[v]<l.length&&used[l[ptr[v]]])ptr[v]++;
-      if(ptr[v]<l.length){const k=l[ptr[v]];used[k]=1;const e=edges[k];st.push([e.a===v?e.b:e.a,k])}
-      else{st.pop();if(ein>=0)o.push([ein,v])}}
-    o.reverse();runs.push(o.map(([k,v])=>{const e=edges[k];return{e,fwd:e.b===v&&!(e.a===v&&false)}}))}
-  return runs;
+function mergeJunctions(nodes,edges,dist){
+  if(!(dist>0))return edges;
+  const d=degrees(nodes.length,edges),nN=nodes.length,par=new Int32Array(nN);for(let i=0;i<nN;i++)par[i]=i;
+  const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  const short=edges.filter(e=>e.a!==e.b&&d[e.a]>=3&&d[e.b]>=3&&e.len<dist).sort((x,y)=>x.len-y.len);
+  if(!short.length)return edges;
+  for(const e of short){const a=f(e.a),b=f(e.b);if(a!==b)par[a]=b}
+  const acc=new Map();
+  for(let v=0;v<nN;v++)if(d[v]){const r=f(v);if(!acc.has(r))acc.set(r,{x:0,y:0,n:0,m:[]});const c=acc.get(r);c.x+=nodes[v].x;c.y+=nodes[v].y;c.n++;c.m.push(v)}
+  const map=new Int32Array(nN);for(let v=0;v<nN;v++)map[v]=v;
+  for(const c of acc.values())if(c.n>1){const id=nodes.push({x:c.x/c.n,y:c.y/c.n})-1;for(const v of c.m)map[v]=id}
+  const out=[];
+  for(const e of edges){const A=map[e.a],B=map[e.b];
+    if(A===B&&e.a!==e.b&&e.len<dist)continue;
+    if(A!==e.a){e.pts[0]=[nodes[A].x,nodes[A].y]}
+    if(B!==e.b){e.pts[e.pts.length-1]=[nodes[B].x,nodes[B].y]}
+    e.a=A;e.b=B;e.len=plen(e.pts);out.push(e)}
+  return out;
+}
+/* Richtung, in die eine Kante ihren Anfangsknoten verlässt (etwas Abstand, um Skelett-Verzerrungen zu ignorieren) */
+function endDir(p,T){
+  const p0=p[0];let s=0,a=null,b=null;
+  for(let i=1;i<p.length;i++){s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(!a&&s>=T*.3)a=p[i];if(s>=T){b=p[i];break}}
+  if(!b)b=p[p.length-1];if(!a||a===b)a=p0;
+  let dx=b[0]-a[0],dy=b[1]-a[1];if(Math.hypot(dx,dy)<1e-6){dx=b[0]-p0[0];dy=b[1]-p0[1]}
+  const L=Math.hypot(dx,dy)||1;return[dx/L,dy/L];
+}
+/* Wegsuche: an jedem Knoten die Kantenenden so paaren, dass möglichst geradeaus gefahren wird,
+   dann die entstandenen Teilschleifen an den günstigsten Knoten zu einem Weg verschmelzen. */
+function smoothTrails(nodes,edges,T){
+  const E=edges.length,nN=nodes.length,dir=new Array(2*E),at=nodes.map(()=>[]);
+  edges.forEach((e,k)=>{dir[2*k]=endDir(e.pts,T);dir[2*k+1]=endDir(e.pts.slice().reverse(),T);at[e.a].push(2*k);at[e.b].push(2*k+1)});
+  const C=(x,y)=>{const c=1+dir[x][0]*dir[y][0]+dir[x][1]*dir[y][1];return c*c};
+  const partner=new Int32Array(2*E).fill(-1);
+  for(let v=0;v<nN;v++){const en=at[v],n=en.length;if(n<2)continue;
+    let pairs=[];
+    if(n<=10){let best=Infinity;const cur=[],used=new Uint8Array(n),odd=n&1;
+      const go=(cost,sk)=>{if(cost>=best)return;let i=0;while(i<n&&used[i])i++;if(i===n){best=cost;pairs=cur.slice();return}
+        used[i]=1;for(let j=i+1;j<n;j++)if(!used[j]){used[j]=1;cur.push([en[i],en[j]]);go(cost+C(en[i],en[j]),sk);cur.pop();used[j]=0}
+        if(odd&&!sk)go(cost,1);used[i]=0};
+      go(0,0)}
+    else{const all=[];for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)all.push([C(en[i],en[j]),en[i],en[j]]);all.sort((a,b)=>a[0]-b[0]);
+      const u=new Set();for(const[,x,y]of all)if(!u.has(x)&&!u.has(y)){u.add(x);u.add(y);pairs.push([x,y])}}
+    for(const[x,y]of pairs){partner[x]=y;partner[y]=x}}
+  // Teilwege kennzeichnen
+  const trail=new Int32Array(E).fill(-1);let nt=0;
+  const walk=x=>{for(;;){const k=x>>1;if(trail[k]>=0)break;trail[k]=nt;const p=partner[x^1];if(p<0)break;x=p}nt++};
+  for(let x=0;x<2*E;x++)if(partner[x]<0&&trail[x>>1]<0)walk(x);
+  for(let k=0;k<E;k++)if(trail[k]<0)walk(2*k);
+  const par=new Int32Array(nt);for(let i=0;i<nt;i++)par[i]=i;
+  const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  // Teilwege an Knoten mit den geringsten Zusatzkosten verschmelzen
+  for(;;){let best=null;
+    for(let v=0;v<nN;v++){const en=at[v];if(en.length<3)continue;
+      const pr=[],free=[];for(const x of en){const p=partner[x];if(p<0)free.push(x);else if(x<p)pr.push([x,p])}
+      for(let i=0;i<pr.length;i++){const[a,b]=pr[i],ta=f(trail[a>>1]),base=C(a,b);
+        for(let j=i+1;j<pr.length;j++){const[c,d]=pr[j];if(f(trail[c>>1])===ta)continue;const o=base+C(c,d);
+          const d1=C(a,c)+C(b,d)-o,d2=C(a,d)+C(b,c)-o;
+          if(!best||d1<best.c)best={c:d1,set:[[a,c],[b,d]],free:[],t:[a,c]};
+          if(d2<best.c)best={c:d2,set:[[a,d],[b,c]],free:[],t:[a,c]}}
+        for(const u of free){if(f(trail[u>>1])===ta)continue;const d1=C(u,a)-base,d2=C(u,b)-base;
+          if(!best||d1<best.c)best={c:d1,set:[[u,a]],free:[b],t:[a,u]};
+          if(d2<best.c)best={c:d2,set:[[u,b]],free:[a],t:[a,u]}}}}
+    if(!best)break;
+    for(const[x,y]of best.set){partner[x]=y;partner[y]=x}for(const x of best.free)partner[x]=-1;
+    const r1=f(trail[best.t[0]>>1]),r2=f(trail[best.t[1]>>1]);par[r1]=r2}
+  // Ablaufen
+  const done=new Uint8Array(E),runs=[];let turns=0;
+  const starts=[];for(let x=0;x<2*E;x++)if(partner[x]<0)starts.push(x);
+  const sc=x=>{const n=nodes[x&1?edges[x>>1].b:edges[x>>1].a];return n.x+n.y};
+  starts.sort((a,b)=>sc(a)-sc(b));
+  const rest=[];for(let k=0;k<E;k++)rest.push(2*k);rest.sort((a,b)=>sc(a)-sc(b));
+  for(const s of starts.concat(rest)){if(done[s>>1])continue;const run=[];let x=s;
+    for(;;){const k=x>>1;if(done[k])break;done[k]=1;run.push({e:edges[k],fwd:!(x&1)});const o=x^1,p=partner[o];if(p<0)break;
+      if(!done[p>>1]&&dir[o][0]*dir[p][0]+dir[o][1]*dir[p][1]>.5)turns++;x=p}
+    runs.push(run)}
+  return{runs,turns};
 }
 function vectorize(gray,w,h,o){
   const g=boxBlur(gray,w,h,o.blur),W=w+2*PAD,H=h+2*PAD;
@@ -395,13 +463,14 @@ function vectorize(gray,w,h,o){
   let{nodes,edges}=buildGraph(b,W,H);
   edges=mergeDeg2(nodes,edges);
   edges=prune(nodes,edges,o.spur);
+  edges=mergeDeg2(nodes,mergeJunctions(nodes,edges,o.junction));
   for(const e of edges){e.pts=chaikin(rdp(e.pts,o.rdp),o.smooth);e.len=plen(e.pts)}
   let nb=0;if(o.bridge){const r=addBridges(nodes,edges);edges=r.edges;nb=r.n}
   const lenLine=edges.filter(e=>e.kind==='line').reduce((s,e)=>s+e.len,0),lenBridge=edges.filter(e=>e.kind==='bridge').reduce((s,e)=>s+e.len,0);
   const all=eulerize(nodes,edges,o).edges;
   const lenDup=all.filter(e=>e.kind==='dup').reduce((s,e)=>s+e.len,0);
-  const runs=hierholzer(nodes,all);
-  return{w,h,W,H,bin,skel:b,runs,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
+  const{runs,turns}=smoothTrails(nodes,all,Math.max(8,o.junction));
+  return{w,h,W,H,bin,skel:b,runs,turns,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
 }
 
 /* ---------- Ausgabe ---------- */
@@ -446,6 +515,7 @@ function render(r,o){
     [Math.round(total)+' mm','Gesamtweg'],
     [r.lenLine?Math.round(r.lenDup/(r.lenLine+r.lenBridge)*100)+' %':'–','nachgestickt'],
     [r.nb,'Brücken'],
+    [r.turns,'Kehrtwenden',r.turns>0],
     [o.stitch>0?stitches.toLocaleString('de-DE'):r.edgesN,o.stitch>0?'Stiche':'Linienstücke'],
     [f2(Wmm)+'×'+f2(Hmm),'mm']];
   $('stats').innerHTML=st.map(s=>`<div class="${s[2]?'warn':''}"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
