@@ -4,7 +4,7 @@ Webapp, die ein Schwarzweiß-Bild (JPG, PNG oder SVG) in **eine einzige durchgeh
 
 Alles läuft lokal im Browser, es gibt keinen Server und keine Abhängigkeiten. Einfach `index.html` öffnen (oder per GitHub Pages ausliefern).
 
-## Ablauf
+## Ablauf: Strichzeichnung → eine Linie
 
 1. **Schwarzweiß** – Bild auf Arbeitsauflösung skalieren, weichzeichnen, per Schwellwert binarisieren (Schwellwert wird beim Laden automatisch nach Otsu gesetzt), Lücken schließen (morphologisches Closing), kleine Flecken entfernen.
 2. **Skelett** – Zhang-Suen-Ausdünnung auf eine 1 px breite Mittellinie, alternativ auf den Umriss gefüllter Flächen.
@@ -15,7 +15,18 @@ Alles läuft lokal im Browser, es gibt keinen Server und keine Abhängigkeiten. 
 7. **Iterative Feinanpassung** – eine aktive Kontur: In jedem Durchgang wird jeder Punkt quer zur Laufrichtung zur Mitte des gezeichneten Strichs gezogen (dunkelgewichteter Schwerpunkt im Helligkeitsprofil), danach glättet ein Laplace-Schritt die Linie. Stellen, an denen das Profil eine Kreuzung oder Fläche trifft, werden ausgelassen. So bekommen kleine Schlaufen, die beim Ausdünnen und Glätten geschrumpft sind, wieder ihre Form. Die Abweichung (95. Perzentil) wird je Durchgang angezeigt.
 8. **Ausgabe** – SVG in Millimetern mit genau einem Pfad: mit Douglas-Peucker vereinfacht und als Bézier-Kurven (Catmull-Rom) oder als Polylinie mit gleichmäßiger Stichlänge.
 
-## Parameter
+## Ablauf: Graustufen → Schleifen
+
+Differential Growth in einem Web Worker, alle Maße in Millimetern:
+
+1. **Start** – eine grobe geschlossene Schlangenlinie über die ganze Fläche (oder ein kleiner Kreis an der angetippten Stelle).
+2. **Kräfte** – Federn halten die Glieder auf ihrer Sollänge, ein Laplace-Term glättet, Stränge stoßen sich innerhalb ihres Sollabstands ab.
+3. **Sollabstand** – hängt vom Grauwert ab (dunkel = „Abstand im Dunkeln“, hell = „Abstand im Hellen“, mit Gamma). An scharfen Kanten (Sobel, absolut statt normiert, damit weiche Verläufe nicht zählen) wird er kleiner, so dass Umrisse hervortreten.
+4. **Wachsen und Schrumpfen** – wo kein gefalteter Nachbar näher als der Sollabstand ist, werden Punkte eingefügt; wo es enger ist, werden welche entfernt. So regelt sich die Dichte auf den Grauwert ein.
+5. **Kreuzungsschutz** – Bewegungen, Einfüge- und Löschschritte, die zwei Glieder zum Schneiden bringen würden, werden zurückgenommen. Die Linie bleibt eine einfache geschlossene Kurve.
+6. **Ausgabe** – zweimal Chaikin-geglättet, als geschlossener Pfad, optional mit gleichmäßiger Stichlänge.
+
+## Parameter (Strichzeichnung)
 
 | Bereich | Parameter |
 | --- | --- |
@@ -24,6 +35,10 @@ Alles läuft lokal im Browser, es gibt keinen Server und keine Abhängigkeiten. 
 | An Vorlage anpassen | Durchgänge, Anziehung zur Vorlage, Steifigkeit, Linie vor der Anpassung zeigen |
 | Verbinden | Brücken an/aus, minimal nachsticken / jede Linie doppelt, Ende am Startpunkt |
 | Ausgabe | Bézier-Kurven an/aus, Breite in mm, Stichlänge in mm |
+
+## Parameter (Schleifen)
+
+Abstand im Dunkeln / im Hellen (mm), Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Wachstum, Ruhe der Linie, Durchgänge, Höchstzahl Punkte, Fadenstärke. Die Regler wirken live auf die wachsende Linie.
 
 Die Vorschau markiert Rückwege orange und Brücken blau; „Stickweg abspielen“ zeigt die Reihenfolge der Nadel.
 
