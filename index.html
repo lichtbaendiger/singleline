@@ -388,24 +388,50 @@ function eulerize(nodes,edges,opt){
       while(v!==a&&guard++<1e6){const e=edges[pe[v]];dups.push({...e,kind:'dup',base:e.kind});v=e.a===v?e.b:e.a}}}
   return{edges:edges.concat(dups)};
 }
-function mergeJunctions(nodes,edges,dist){
-  if(!(dist>0))return edges;
-  const d=degrees(nodes.length,edges),nN=nodes.length,par=new Int32Array(nN);for(let i=0;i<nN;i++)par[i]=i;
+/* Flache Kreuzung: zwei Gabelungen, deren übrige Äste jeweils vom Verbindungsstück weg zeigen (Form ">-<") */
+function isFlatCrossing(e,inc,edges,sw){
+  if(e.a===e.b)return false;
+  const T=Math.max(6,3*sw);
+  const side=(v,fromStart)=>{const u=endDir(fromStart?e.pts:e.pts.slice().reverse(),T),ds=[];
+    for(const k of inc[v]){const o=edges[k];if(o===e)continue;
+      if(o.a===v)ds.push(endDir(o.pts,T));if(o.b===v)ds.push(endDir(o.pts.slice().reverse(),T))}
+    return ds.length===2&&ds.every(dd=>dd[0]*u[0]+dd[1]*u[1]<-.35)};
+  return side(e.a,true)&&side(e.b,false);
+}
+function collapse(nodes,edges,sel,dist,sw,zones){
+  const nN=nodes.length,d=degrees(nN,edges),par=new Int32Array(nN);for(let i=0;i<nN;i++)par[i]=i;
   const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
-  const short=edges.filter(e=>e.a!==e.b&&d[e.a]>=3&&d[e.b]>=3&&e.len<dist).sort((x,y)=>x.len-y.len);
-  if(!short.length)return edges;
-  for(const e of short){const a=f(e.a),b=f(e.b);if(a!==b)par[a]=b}
+  for(const e of sel){const a=f(e.a),b=f(e.b);if(a!==b)par[a]=b}
   const acc=new Map();
   for(let v=0;v<nN;v++)if(d[v]){const r=f(v);if(!acc.has(r))acc.set(r,{x:0,y:0,n:0,m:[]});const c=acc.get(r);c.x+=nodes[v].x;c.y+=nodes[v].y;c.n++;c.m.push(v)}
-  const map=new Int32Array(nN);for(let v=0;v<nN;v++)map[v]=v;
-  for(const c of acc.values())if(c.n>1){const id=nodes.push({x:c.x/c.n,y:c.y/c.n})-1;for(const v of c.m)map[v]=id}
-  const out=[];
+  const rad=new Map();if(zones)for(const e of sel){const r=f(e.a);rad.set(r,Math.max(rad.get(r)||0,e.len/2+sw))}
+  const map=new Int32Array(nN),zr=new Map();for(let v=0;v<nN;v++)map[v]=v;
+  for(const[r,c]of acc)if(c.n>1){const id=nodes.push({x:c.x/c.n,y:c.y/c.n})-1;for(const v of c.m)map[v]=id;
+    if(rad.has(r)){zr.set(id,rad.get(r));zones.push({x:c.x/c.n,y:c.y/c.n,r:rad.get(r)})}}
+  const S=new Set(sel),out=[];
+  /* Bei flachen Kreuzungen laufen die Stränge gerade durch die Kreuzungsmitte statt gemeinsam auf einem Stück */
+  const trim=(p,id)=>{const n=nodes[id],r=zr.get(id)||0;let i=1;while(r&&i<p.length-2&&Math.hypot(p[i][0]-n.x,p[i][1]-n.y)<r)i++;return[[n.x,n.y],...p.slice(i)]};
   for(const e of edges){const A=map[e.a],B=map[e.b];
-    if(A===B&&e.a!==e.b&&e.len<dist)continue;
-    if(A!==e.a){e.pts[0]=[nodes[A].x,nodes[A].y]}
-    if(B!==e.b){e.pts[e.pts.length-1]=[nodes[B].x,nodes[B].y]}
+    if(S.has(e)||(A===B&&e.a!==e.b&&e.len<dist))continue;
+    if(A!==e.a)e.pts=trim(e.pts,A);
+    if(B!==e.b)e.pts=trim(e.pts.slice().reverse(),B).reverse();
     e.a=A;e.b=B;e.len=plen(e.pts);out.push(e)}
   return out;
+}
+function mergeJunctions(nodes,edges,dist,sw){
+  const zones=[];
+  if(!(dist>0))return{edges,span:0,zones};
+  // 1. kurze Verbindungsstücke zwischen Gabelungen
+  let d=degrees(nodes.length,edges);
+  const short=edges.filter(e=>e.a!==e.b&&d[e.a]>=3&&d[e.b]>=3&&e.len<dist);
+  if(short.length)edges=mergeDeg2(nodes,collapse(nodes,edges,short,dist,sw,null));
+  // 2. längere, flach verlaufende Kreuzungen (zwei Stränge laufen ein Stück übereinander)
+  d=degrees(nodes.length,edges);
+  const inc=nodes.map(()=>[]);edges.forEach((e,k)=>{inc[e.a].push(k);if(e.b!==e.a)inc[e.b].push(k)});
+  const flat=edges.filter(e=>e.a!==e.b&&d[e.a]===3&&d[e.b]===3&&e.len<14*sw+dist&&isFlatCrossing(e,inc,edges,sw));
+  let span=0;for(const e of flat)span=Math.max(span,e.len);
+  if(flat.length)edges=collapse(nodes,edges,flat,0,sw,zones);
+  return{edges,span,zones};
 }
 /* Richtung, in die eine Kante ihren Anfangsknoten verlässt (etwas Abstand, um Skelett-Verzerrungen zu ignorieren) */
 function endDir(p,T){
@@ -506,7 +532,7 @@ function buildPaths(runs,sig){
 }
 /* Iterative Feinanpassung (aktive Kontur): jeder Punkt wird quer zur Linie zur Strichmitte
    der Vorlage gezogen, danach hält ein Laplace-Schritt die Linie glatt. */
-function refine(paths,g,w,h,o,sw){
+function refine(paths,g,w,h,o,sw,zones){
   const hist=[];if(!(o.iter>0)||o.mode==='outline')return hist;
   const thr=o.thr,inv=o.inv,bg=inv?0:255,dk=new Float32Array(w*h);
   for(let i=0;i<w*h;i++){const v=g[i];dk[i]=inv?(v>thr?(v-thr)/(256-thr):0):(v<thr?(thr-v)/thr:0)}
@@ -517,7 +543,7 @@ function refine(paths,g,w,h,o,sw){
   const T=paths.map(pa=>{const n=pa.pts.length,X=new Float64Array(n),Y=new Float64Array(n);pa.pts.forEach((p,i)=>{X[i]=p[0];Y[i]=p[1]});return{X,Y,n,pin:pa.pin,dx:new Float64Array(n),dy:new Float64Array(n),X2:new Float64Array(n),Y2:new Float64Array(n)}});
   for(let it=0;it<o.iter;it++){const errs=[];
     for(const t of T){const{X,Y,n,pin,dx,dy}=t;dx.fill(0);dy.fill(0);
-      for(let i=1;i<n-1;i++){if(pin[i])continue;
+      for(let i=1;i<n-1;i++){if(pin[i]||(zones.length&&zones.some(z=>(X[i]-z.x)**2+(Y[i]-z.y)**2<z.r*z.r)))continue;
         const tx=X[i+1]-X[i-1],ty=Y[i+1]-Y[i-1],L=Math.hypot(tx,ty);if(L<1e-6)continue;
         const nx=-ty/L*st,ny=tx/L*st,px=X[i],py=Y[i];
         let c=-1;
@@ -551,13 +577,13 @@ function vectorize(gray,w,h,o){
   /* Strichbreite bestimmt Mindestwerte, damit dicke Linien nicht zerfallen */
   const jd=o.junction>0?Math.max(o.junction,3*sw):0;
   edges=prune(nodes,edges,o.spur>0?Math.max(o.spur,sw):0);
-  edges=mergeDeg2(nodes,mergeJunctions(nodes,edges,jd));
+  const mj=mergeJunctions(nodes,edges,jd,sw);edges=mergeDeg2(nodes,mj.edges);
   let nb=0;if(o.bridge){const r=addBridges(nodes,edges);edges=r.edges;nb=r.n}
   const lenLine=edges.filter(e=>e.kind==='line').reduce((s,e)=>s+e.len,0),lenBridge=edges.filter(e=>e.kind==='bridge').reduce((s,e)=>s+e.len,0);
   const all=eulerize(nodes,edges,o).edges;
   const lenDup=all.filter(e=>e.kind==='dup').reduce((s,e)=>s+e.len,0);
-  const{runs,turns}=smoothTrails(nodes,all,Math.max(8,jd));
-  const paths=buildPaths(runs,o.smooth),paths0=paths.map(p=>p.pts.slice()),fit=refine(paths,g,w,h,o,sw);
+  const{runs,turns}=smoothTrails(nodes,all,Math.max(8,jd,mj.span*.6+2*sw));
+  const paths=buildPaths(runs,o.smooth),paths0=paths.map(p=>p.pts.slice()),fit=refine(paths,g,w,h,o,sw,mj.zones);
   return{w,h,W,H,bin,skel:b,runs,paths,paths0,fit,sw,turns,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
 }
 
