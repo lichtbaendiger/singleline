@@ -235,7 +235,8 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
         <label>Stift 5<input id="pen5" type="color" value="#7a3e00"></label>
         <label>Stift 6<input id="pen6" type="color" value="#808080"></label>
       </div>
-      <small style="display:block;margin-top:6px;color:var(--mute);font-size:13px">Das Bild wird in Anteile je Stift zerlegt. Jeder Stift zeichnet eine eigene durchgehende Linie, in der Reihenfolge der Stifte. Die SVG enthält eine Ebene pro Stift.</small>
+      <label class="check"><input id="porder" type="checkbox" checked>Helle Farben zuerst zeichnen (empfohlen)</label>
+      <small style="display:block;margin-top:2px;color:var(--mute);font-size:13px">Die Stifte werden nach Kontrast zum Papier sortiert: auf hellem Papier Gelb zuerst und Schwarz zuletzt, damit kräftige Farben über den hellen liegen. Ohne Haken gilt die Reihenfolge der Felder. Jeder Stift zeichnet eine eigene durchgehende Linie, die SVG enthält eine Ebene pro Stift in Zeichenreihenfolge.</small>
     </div>
     <div class="row s-scr"><label for="loop">Kleinste Schleife (Radius, mm)</label><output for="loop"></output>
       <input id="loop" type="range" min="0.3" max="10" step="0.1" value="1.5"></div>
@@ -597,7 +598,7 @@ function postMulti(){
 const $=id=>document.getElementById(id);
 const PAD=8;
 const ids=['npen','res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','dens','steer','noise','maxLen'];
-const sel=['mode','euler','bg','lstyle','cpreset'], chk=['inv','bridge','closed','colors','curves','ghost','linv','multi'];
+const sel=['mode','euler','bg','lstyle','cpreset'], chk=['inv','bridge','closed','colors','curves','ghost','linv','multi','porder'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
 const bgc=$('bgc'), bctx=bgc.getContext('2d'), out=$('out'), stage=$('stage');
@@ -1149,7 +1150,10 @@ function colorMaps(){
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
     const gx=bl[i+1-w]+2*bl[i+1]+bl[i+1+w]-bl[i-1-w]-2*bl[i-1]-bl[i-1+w],gy=bl[i+w-1]+2*bl[i+w]+bl[i+w+1]-bl[i-w-1]-2*bl[i-w]-bl[i-w+1];E[i]=Math.min(1,Math.max(0,(Math.hypot(gx,gy)-.08)/.4))}
   const pensOut=C.map((m,k)=>{const b=boxBlur(m,w,h,1);for(let i=0;i<w*h;i++)b[i]=1-b[i];return{B:b,E:k===key?boxBlur(boxBlur(E,w,h,3),w,h,3):null,edge:k===key}});
-  return{w,h,pens:pensOut,cols:penList(),paper:$('paper').value};
+  /* Zeichenreihenfolge: geringster Kontrast zum Papier zuerst (helles Papier: Gelb zuerst, Schwarz zuletzt) */
+  const lum=c=>.299*c[0]+.587*c[1]+.114*c[2],pl=lum(pp),cols=penList();let ord=cols.map((_,k)=>k);
+  if($('porder').checked)ord.sort((a,b)=>Math.abs(lum(pens[a])-pl)-Math.abs(lum(pens[b])-pl));
+  return{w,h,pens:ord.map(k=>pensOut[k]),cols:ord.map(k=>cols[k]),paper:$('paper').value};
 }
 function onColor(e){
   if(e&&e.target.id==='cpreset'){const p=PRESETS[e.target.value];if(p){$('paper').value=p[0];for(let i=1;i<p.length;i++)$('pen'+i).value=p[i];$('npen').value=p.length-1;showOut()}}
@@ -1158,7 +1162,7 @@ function onColor(e){
   if(loopMode&&!userImg){const want=isCol()?'farben':'kugel';if(srcName!==want){want==='farben'?sampleColor():sampleLoop();return}}
   if(loopMode&&isScr()){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),250)}
 }
-['multi','cpreset'].forEach(i=>$(i).addEventListener('change',onColor));
+['multi','cpreset','porder'].forEach(i=>$(i).addEventListener('change',onColor));
 ['npen','paper','pen1','pen2','pen3','pen4','pen5','pen6'].forEach(i=>$(i).addEventListener('input',onColor));
 function onParam(i){
   if(i==='npen')return;

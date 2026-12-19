@@ -45,7 +45,7 @@ Funktioniert wie ein Fadenbild (String Art), nur mit geschwungenen Schleifen sta
 Im Stil „überschneidend“ lässt sich „Mehrfarbig – ein Stift je Farbe“ einschalten. Farbsätze: Cyan/Magenta/Gelb + Schwarz oder Rot/Grün/Blau + Schwarz für helles Papier, Rot/Grün/Blau + Weiß für dunkles Papier, oder eigene Farben (1–6 Stifte plus Papierfarbe).
 
 1. **Farbzerlegung** – für jedes Pixel werden die Anteile der Stifte (0…1) so bestimmt, dass Papier + Σ Anteil · (Stiftfarbe − Papier) der Bildfarbe am nächsten kommt (kleinste Quadrate mit Schranken, koordinatenweise gelöst, mit kleinem Aufschlag für sparsamen Tintenverbrauch).
-2. **Je Stift eine Linie** – jeder Anteil wird zum Tintenbedarf eines eigenen Schleifenlaufs; die Stifte zeichnen nacheinander in ihrer Reihenfolge. Konturen verdichtet nur der kontrastreichste Stift.
+2. **Je Stift eine Linie** – jeder Anteil wird zum Tintenbedarf eines eigenen Schleifenlaufs; die Stifte zeichnen nacheinander. Standardmäßig nach Kontrast zum Papier sortiert (auf hellem Papier Gelb zuerst, Schwarz zuletzt), damit kräftige Farben über den hellen liegen; abschaltbar. Konturen verdichtet nur der kontrastreichste Stift.
 3. **Ausgabe** – eine SVG mit einer Inkscape-Ebene pro Stift (z. B. für AxiDraw-Ebenenplot), jede Ebene ein durchgehender Pfad in der Stiftfarbe.
 
 ## Parameter (Strichzeichnung)
