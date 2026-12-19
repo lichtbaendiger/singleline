@@ -210,24 +210,19 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row s-scr"><label for="loop">Kleinste Schleife (Radius, mm)</label><output for="loop"></output>
       <input id="loop" type="range" min="0.3" max="10" step="0.1" value="1.5"></div>
     <div class="row s-scr"><label for="loopMax">Größte Schleife (Radius, mm)</label><output for="loopMax"></output>
-      <input id="loopMax" type="range" min="0.3" max="80" step="0.5" value="15">
-      <small>Gleich groß wie die kleinste = alle Schleifen ähnlich. Weit auseinander = riesige Schwünge über das Blatt neben feinen Kringeln.</small></div>
+      <input id="loopMax" type="range" min="0.3" max="80" step="0.5" value="12">
+      <small>Jeder Zug wählt seine Größe frei aus dieser Spanne: riesige Schwünge über das Blatt mischen sich mit feinen Kringeln. Große Schleifen wirken wilder, bilden das Motiv aber gröber ab.</small></div>
     <div class="row s-scr"><label for="sched">Von groß nach klein</label><output for="sched"></output>
-      <input id="sched" type="range" min="0" max="1" step="0.05" value="0.7">
-      <small>0 = Größen zufällig gemischt. 1 = der Stift beginnt mit weiten Schwüngen kreuz und quer, die Schleifen werden immer kleiner, und das Bild verdichtet sich nach und nach.</small></div>
-    <div class="row s-scr"><label for="adv">Vorschub je Schleife</label><output for="adv"></output>
-      <input id="adv" type="range" min="0.1" max="2" step="0.05" value="0.6">
-      <small>Klein = Schleifen liegen dicht übereinander, groß = gestreckte Wellen.</small></div>
-    <div class="row s-scr"><label for="vary">Lebendigkeit</label><output for="vary"></output>
-      <input id="vary" type="range" min="0" max="1" step="0.05" value="0.4">
-      <small>Wie stark Größe und Vorschub innerhalb einer Schleife sanft schwanken.</small></div>
+      <input id="sched" type="range" min="0" max="1" step="0.05" value="0">
+      <small>0 = Größen die ganze Zeit wild gemischt. Höher = die größten Schleifen werden mit fortschreitender Zeichnung seltener, gegen Ende wird verfeinert.</small></div>
     <div class="row s-scr"><label for="dens">Tintenmenge</label><output for="dens"></output>
-      <input id="dens" type="range" min="0.1" max="1.5" step="0.05" value="0.5">
+      <input id="dens" type="range" min="0.1" max="1.5" step="0.05" value="0.8">
       <small>1 = Schwarz wird mit Stiftbreite voll gedeckt.</small></div>
-    <div class="row s-scr"><label for="steer">Lenkung zu dunklen Stellen</label><output for="steer"></output>
-      <input id="steer" type="range" min="0" max="1" step="0.05" value="0.35"></div>
-    <div class="row s-scr"><label for="noise">Unruhe</label><output for="noise"></output>
-      <input id="noise" type="range" min="0" max="1" step="0.05" value="0.5"></div>
+    <div class="row s-scr"><label for="steer">Treffsicherheit</label><output for="steer"></output>
+      <input id="steer" type="range" min="0" max="1" step="0.05" value="0.6">
+      <small>Wie viele zufällige Schwünge pro Zug ausprobiert werden. Höher = das Bild entsteht genauer, niedriger = freier.</small></div>
+    <div class="row s-scr"><label for="noise">Zufall bei der Auswahl</label><output for="noise"></output>
+      <input id="noise" type="range" min="0" max="1" step="0.05" value="0.3"></div>
     <div class="row s-scr"><label for="maxLen">Höchstlänge (m)</label><output for="maxLen"></output>
       <input id="maxLen" type="range" min="1" max="300" step="1" value="80"></div>
     <div class="row s-grow"><label for="dmin">Abstand im Dunkeln (mm)</label><output for="dmin"></output>
@@ -255,7 +250,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row s-grow"><label for="maxPts">Höchstzahl Punkte</label><output for="maxPts"></output>
       <input id="maxPts" type="range" min="5000" max="120000" step="1000" value="60000"></div>
     <p class="s-grow" style="margin:10px 0 0;font-size:13px;color:var(--mute)">Die Linie startet als grobe Schlangenlinie über die ganze Fläche. Tippst du ins Bild, wächst sie stattdessen von dort aus. Regler wirken sofort auf die wachsende Linie.</p>
-    <p class="s-scr" style="margin:10px 0 0;font-size:13px;color:var(--mute)">Der Stift zieht Schleifen und steuert immer dorthin, wo im Vergleich zur Vorlage noch Tinte fehlt. Tippe ins Bild, um dort zu beginnen.</p>
+    <p class="s-scr" style="margin:10px 0 0;font-size:13px;color:var(--mute)">Wie bei einem Fadenbild: Bei jedem Zug probiert der Stift viele zufällige Schwünge aus – große und kleine Schleifen, S-Kurven – und nimmt den, der am meisten dort verläuft, wo im Vergleich zur Vorlage noch Tinte fehlt. Den Grauton macht allein die Dichte der sich kreuzenden Linien. Tippe ins Bild, um dort zu beginnen.</p>
   </fieldset>
 
   <fieldset>
@@ -298,7 +293,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div><b>Helligkeit</b><p>Der Sollabstand hängt vom Grauwert ab: dunkel eng, hell weit. Wo es zu eng wird, zieht sich die Linie wieder zurück.</p></div>
     <div><b>Konturen</b><p>An scharfen Kanten im Motiv wird der Sollabstand kleiner. Die Linie verdichtet sich dort, und Umrisse treten hervor.</p></div>
   </div>
-  <p class="tip">Stil „kreuzungsfrei“: eine einzige geschlossene Linie ohne Kreuzungen, gut für die Stickmaschine. Stil „überschneidend“: ein simulierter Stift zieht Schreibschrift-Schleifen, deren Größe zwischen klein und groß wechselt – auf Wunsch erst weite Schwünge über das ganze Blatt, dann immer feinere –, und steuert immer zur Stelle mit dem größten Tintenmangel; Kanten erhöhen den Bedarf. Dunkle Bereiche bekommen viele überlagerte Schleifen, das gibt mehr Kontrast – ideal für Stiftplotter und Laser. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
+  <p class="tip">Stil „kreuzungsfrei“: eine einzige geschlossene Linie ohne Kreuzungen, gut für die Stickmaschine. Stil „überschneidend“: wie bei einem Fadenbild wählt der Stift Zug um Zug aus vielen zufälligen Schwüngen – große und kleine Schleifen wild gemischt – den, der am meisten fehlende Tinte abdeckt; Kanten erhöhen den Bedarf. Dunkle Bereiche bekommen viele sich kreuzende Linien, das gibt mehr Kontrast – ideal für Stiftplotter und Laser. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
 </section>
 <section class="how m-line">
   <h2>So entsteht die eine Linie</h2>
@@ -461,8 +456,8 @@ function setupScr(m){
     const i=gy*gw+gx;s.tgt[i]=t*s.per*o.dens;tot+=s.tgt[i];if(s.tgt[i]>bv){bv=s.tgt[i];bi=i}}
   s.tot=tot||1;
   const sx=m.seed?m.seed[0]:(bi%gw+.5)*c,sy=m.seed?m.seed[1]:(Math.floor(bi/gw)+.5)*c;
-  s.ph=[0,0,0,0,0,0].map(()=>Math.random()*6.283);s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.phi=0;s.rmin=o.loop;s.rmax=Math.min(Math.max(o.loopMax||o.loop,o.loop),.45*Math.min(o.W,o.H));s.prog=0;s.rt=pickR(s);s.rr=s.rt;s.rev=0;s.dir=1;s.travel=false;s.seek=null;
-  s.X=[sx+s.rr];s.Y=[sy];
+  s.rmin=o.loop;s.rmax=Math.max(o.loopMax||o.loop,o.loop*1.01);s.prog=0;s.fail=0;s.mv=0;
+  s.x=sx;s.y=sy;s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.X=[sx];s.Y=[sy];
   return s;
 }
 function defScr(s,x,y){
@@ -490,42 +485,45 @@ function seekScr(s){
   return null;
 }
 function covScr(s){let m=0;for(let i=0;i<s.tgt.length;i++)m+=Math.max(0,s.tgt[i]-s.dep[i]);return 1-m/s.tot}
-/* Zielgröße der nächsten Schleife: zufällig (log-gleichverteilt) zwischen klein und groß,
-   mit „Verlauf“ zunehmend von groß nach klein, je mehr Tinte schon verteilt ist */
-function pickR(s){
-  const a=Math.log(s.rmin),b=Math.log(s.rmax),sc=s.o.sched||0;
-  const lo=a+(b-a)*(1-s.prog)*sc,hi=b-(b-a)*Math.pow(s.prog,.6)*sc;
-  return Math.exp(Math.min(lo,hi)+(Math.max(lo,hi)-Math.min(lo,hi))*Math.random());
+/* weichgezeichneter Tintenmangel: wohin lohnt es sich zu fahren */
+function updBlur(s){
+  const gw=s.gw,gh=s.gh,R=Math.max(2,Math.round(s.rmax*1.5/s.c)),a=new Float32Array(gw*gh),t=new Float32Array(gw*gh);
+  for(let i=0;i<gw*gh;i++)a[i]=Math.max(0,(s.tgt[i]-s.dep[i])/s.per);
+  for(let y=0;y<gh;y++){let acc=0;for(let x=-R;x<gw+R;x++){if(x+R<gw&&x+R>=0)acc+=a[y*gw+x+R];if(x-R-1>=0&&x-R-1<gw)acc-=a[y*gw+x-R-1];if(x>=0&&x<gw)t[y*gw+x]=acc/(2*R+1)}}
+  for(let x=0;x<gw;x++){let acc=0;for(let y=-R;y<gh+R;y++){if(y+R<gh&&y+R>=0)acc+=t[(y+R)*gw+x];if(y-R-1>=0&&y-R-1<gh)acc-=t[(y-R-1)*gw+x];if(y>=0&&y<gh)a[y*gw+x]=acc/(2*R+1)}}
+  s.bd=a;
+}
+function blurDef(s,x,y){if(!s.bd)return 0;const gx=Math.min(s.gw-1,Math.max(0,Math.floor(x/s.c))),gy=Math.min(s.gh-1,Math.max(0,Math.floor(y/s.c)));return s.bd[gy*s.gw+gx]}
+/* Ein Zug: Kurve mit linear veränderlicher Krümmung (Euler-Spirale), tangential an den letzten Zug.
+   Gleiche Vorzeichen ergeben Schleifen, verschiedene S-Schwünge. Radien log-gleichverteilt. */
+function candScr(s,big){
+  const o=s.o,a=Math.log(s.rmin),rM=s.rmax*(big?2.5:1),b=Math.log(Math.max(rM,s.rmin*1.01))-(Math.log(s.rmax)-a)*(o.sched||0)*s.prog;
+  const r0=Math.exp(a+(Math.max(a,b)-a)*Math.random()),r1=Math.exp(a+(Math.max(a,b)-a)*Math.random());
+  const g0=Math.random()<.5?1:-1,g1=Math.random()<.7?g0:-g0,k0=g0/r0,k1=g1/r1;
+  const th=(.6+(big?3.5:2.6)*Math.random())*Math.PI,L=th*2/(1/r0+1/r1),ds=.35,n=Math.max(4,Math.ceil(L/ds));
+  let x=s.x,y=s.y,h=s.psi,pos=0,neg=0;const P=new Float64Array(2*n);
+  for(let i=0;i<n;i++){h+=(k0+(k1-k0)*i/n)*ds;x+=Math.cos(h)*ds;y+=Math.sin(h)*ds;
+    if(x<0||y<0||x>s.W||y>s.H)return null;
+    const d=defScr(s,x,y);if(d>0)pos+=Math.min(d,1);else neg-=Math.max(d,-2);P[2*i]=x;P[2*i+1]=y}
+  return{P,n,h,score:(pos-(o.pen??1)*neg)/n+(o.look??.5)*blurDef(s,x,y),end:[x,y]};
 }
 function stepScr(s){
-  const o=s.o,r=s.rr,ds=Math.min(.2,s.rmin*.12);
-  for(let n=0;n<400&&!s.done;n++){
-    if(s.st%3===0){
-      const L=Math.max(s.rr,s.rmin)*2.2;let bx=0,by=0,best=-9;
-      for(const a of[-1,-.5,0,.5,1]){const an=s.psi+a,d=defScr(s,s.cx+Math.cos(an)*L,s.cy+Math.sin(an)*L);if(d>best)best=d;const g=Math.max(0,d);bx+=Math.cos(an)*g*g;by+=Math.sin(an)*g*g}
-      let tg;
-      if(best<.08){if(!s.seek||s.st%90===0)s.seek=seekScr(s);if(!s.seek){s.done=true;break}
-        tg=Math.atan2(s.seek.y-s.cy,s.seek.x-s.cx);s.travel=true;if(Math.hypot(s.seek.x-s.cx,s.seek.y-s.cy)<Math.max(s.rmin,1))s.seek=null}
-      else{tg=Math.atan2(by,bx);s.travel=false;s.seek=null}
-      let da=tg-s.psi;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
-      const tr=.04+o.steer*.25;s.psi+=Math.max(-tr,Math.min(tr,da))+(Math.random()-.5)*o.noise*.5}
-    s.st++;
-    /* sanft schwankende Schleifengröße und Vorschub, kleinere Schleifen im Dunkeln */
-    const t=s.st*ds,P=s.ph,v=o.vary;
-    const m1=1+v*(.5*Math.sin(t*.09+P[0])+.3*Math.sin(t*.23+P[1])+.2*Math.sin(t*.61+P[2]));
-    const m2=1+v*(.5*Math.sin(t*.07+P[3])+.3*Math.sin(t*.19+P[4])+.2*Math.sin(t*.53+P[5]));
-    const Tl=Math.min(1,s.tgt[Math.min(s.gh-1,Math.max(0,Math.floor(s.cy/s.c)))*s.gw+Math.min(s.gw-1,Math.max(0,Math.floor(s.cx/s.c)))]/s.per/Math.max(.05,o.dens));
-    if(s.st%500===0)s.prog=Math.min(1,covScr(s)/.9);
-    const room=Math.max(.05,Math.min(s.cx,s.W-s.cx,s.cy,s.H-s.cy));
-    const rt=Math.min(room,s.travel?s.rmin*.5:Math.min(s.rmax,s.rt*Math.max(.2,m1)*(1-.45*Tl)));s.rr+=(rt-s.rr)*.02;if(s.rr>room)s.rr=room;
-    const dphi=ds/Math.max(.05,s.rr);s.phi+=dphi*s.dir;s.rev+=dphi;if(s.rev>=2*Math.PI){s.rev-=2*Math.PI;s.rt=pickR(s)}
-    const adv=(s.travel?3:o.adv*Math.max(.2,m2))*s.rr*dphi/(2*Math.PI);
-    s.cx+=Math.cos(s.psi)*adv;s.cy+=Math.sin(s.psi)*adv;
-    const m=Math.min(s.rmin,.2*Math.min(s.W,s.H));if(s.cx<m||s.cx>s.W-m){s.psi=Math.PI-s.psi;s.cx=Math.min(s.W-m,Math.max(m,s.cx))}
-    if(s.cy<m||s.cy>s.H-m){s.psi=-s.psi;s.cy=Math.min(s.H-m,Math.max(m,s.cy))}
-    if(o.noise>0&&Math.random()<.0004*o.noise)s.dir=-s.dir;
-    const px=s.cx+s.rr*Math.cos(s.phi),py=s.cy+s.rr*Math.sin(s.phi),q=s.X.length-1,lx=s.X[q],ly=s.Y[q],l=Math.hypot(px-lx,py-ly);
-    depScr(s,(px+lx)/2,(py+ly)/2,l);s.len+=l;s.X.push(px);s.Y.push(py);
+  const o=s.o,K=Math.round(10+o.steer*150);
+  for(let mv=0;mv<4&&!s.done;mv++){
+    if(s.mv%25===0)s.prog=Math.min(1,covScr(s)/.9);if(s.mv%8===0)updBlur(s);s.mv++;
+    let best=null,big=s.fail>0;
+    for(let k=0;k<K;k++){const c=candScr(s,big);if(!c)continue;c.sc=c.score+(Math.random()-.5)*o.noise*.25;if(!best||c.sc>best.sc)best=c}
+    if(!best||best.score<.03){
+      /* nichts Lohnendes in Reichweite: Schwung nehmen, der der nächsten Stelle mit Tintenmangel am nächsten kommt */
+      const t=seekScr(s);if(!t){s.done=true;break}
+      s.fail++;if(s.fail>40){s.done=true;break}
+      let bd=1e9;best=null;
+      for(let k=0;k<K*2;k++){const c=candScr(s,true);if(!c)continue;const d=Math.hypot(c.end[0]-t.x,c.end[1]-t.y)-c.score*5;if(d<bd){bd=d;best=c}}
+      if(!best){s.psi+=Math.PI*.5;continue}
+    }else s.fail=0;
+    let lx=s.x,ly=s.y;
+    for(let i=0;i<best.n;i++){const px=best.P[2*i],py=best.P[2*i+1],l=Math.hypot(px-lx,py-ly);depScr(s,(px+lx)/2,(py+ly)/2,l);s.len+=l;s.X.push(px);s.Y.push(py);lx=px;ly=py}
+    s.x=s.cx=lx;s.y=s.cy=ly;s.psi=best.h;
     if(s.len>o.maxLen*1000){s.done=true;s.full=true}}
   s.it++;
 }
@@ -534,7 +532,7 @@ function stepScr(s){
 {
 const $=id=>document.getElementById(id);
 const PAD=8;
-const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','adv','vary','dens','steer','noise','maxLen'];
+const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','dens','steer','noise','maxLen'];
 const sel=['mode','euler','bg','lstyle'], chk=['inv','bridge','closed','colors','curves','ghost','linv'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
@@ -1054,9 +1052,9 @@ $('play').addEventListener('click',()=>{
 /* ---------- Graustufen-Schleifen ---------- */
 let loopMode=false,userImg=false,worker=null,LP=null,LS=null,lpaused=false,lseed=null,drawQ=0;
 const loopc=$('loopc'),lctx=loopc.getContext('2d');
-const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv','loop','loopMax','sched','adv','vary','dens','steer','noise','maxLen','lstyle'];
+const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv','loop','loopMax','sched','dens','steer','noise','maxLen','lstyle'];
 function LO(){const o=P();return{style:o.lstyle,dmin:Math.min(o.dmin,o.dmax-.1),dmax:o.dmax,gamma:o.gamma,edge:o.edge,white:o.white,inv:o.linv,smooth:o.lsmooth,grow:o.grow,maxIt:o.maxIt,maxPts:o.maxPts,tight:.85,loose:.85,
-  thread:o.thread,loop:o.loop,loopMax:o.loopMax,sched:o.sched,adv:o.adv,vary:o.vary,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
+  thread:o.thread,loop:o.loop,loopMax:o.loopMax,sched:o.sched,pen:1,look:.5,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
 const isScr=()=>$('lstyle').value==='scribble';
 function onParam(i){
   if(loopMode){
