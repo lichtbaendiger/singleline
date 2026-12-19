@@ -40,7 +40,7 @@ header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 max(4vw,16px) 14px}
 .tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body.loops .m-line,body:not(.loops) .m-loop{display:none!important}
+body.loops .m-line,body:not(.loops) .m-loop,body.scr .s-grow,body:not(.scr) .s-scr{display:none!important}
 .file{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
@@ -201,10 +201,32 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
 
   <fieldset class="m-loop">
     <legend>Schleifen</legend>
-    <div class="row"><label for="dmin">Abstand im Dunkeln (mm)</label><output for="dmin"></output>
+    <div class="row" style="grid-template-columns:1fr"><label for="lstyle">Stil</label>
+      <select id="lstyle">
+        <option value="grow">Kreuzungsfrei wachsend – für Stickmaschine</option>
+        <option value="scribble">Überschneidende Schleifen – für Stiftplotter und Laser</option>
+      </select></div>
+    <div class="row s-scr"><label for="loop">Schleifengröße (mm)</label><output for="loop"></output>
+      <input id="loop" type="range" min="0.5" max="8" step="0.1" value="2.5"></div>
+    <div class="row s-scr"><label for="adv">Vorschub je Schleife</label><output for="adv"></output>
+      <input id="adv" type="range" min="0.1" max="2" step="0.05" value="0.6">
+      <small>Klein = Schleifen liegen dicht übereinander, groß = gestreckte Wellen.</small></div>
+    <div class="row s-scr"><label for="vary">Lebendigkeit</label><output for="vary"></output>
+      <input id="vary" type="range" min="0" max="1" step="0.05" value="0.6">
+      <small>Wie stark Größe und Vorschub der Schleifen schwanken.</small></div>
+    <div class="row s-scr"><label for="dens">Tintenmenge</label><output for="dens"></output>
+      <input id="dens" type="range" min="0.1" max="1.5" step="0.05" value="0.5">
+      <small>1 = Schwarz wird mit Stiftbreite voll gedeckt.</small></div>
+    <div class="row s-scr"><label for="steer">Lenkung zu dunklen Stellen</label><output for="steer"></output>
+      <input id="steer" type="range" min="0" max="1" step="0.05" value="0.35"></div>
+    <div class="row s-scr"><label for="noise">Unruhe</label><output for="noise"></output>
+      <input id="noise" type="range" min="0" max="1" step="0.05" value="0.5"></div>
+    <div class="row s-scr"><label for="maxLen">Höchstlänge (m)</label><output for="maxLen"></output>
+      <input id="maxLen" type="range" min="1" max="300" step="1" value="80"></div>
+    <div class="row s-grow"><label for="dmin">Abstand im Dunkeln (mm)</label><output for="dmin"></output>
       <input id="dmin" type="range" min="0.3" max="4" step="0.05" value="0.6">
       <small>Etwas mehr als die Fadenstärke ergibt fast volle Deckung.</small></div>
-    <div class="row"><label for="dmax">Abstand im Hellen (mm)</label><output for="dmax"></output>
+    <div class="row s-grow"><label for="dmax">Abstand im Hellen (mm)</label><output for="dmax"></output>
       <input id="dmax" type="range" min="1" max="15" step="0.1" value="4"></div>
     <div class="row"><label for="gamma">Kontrast (Gamma)</label><output for="gamma"></output>
       <input id="gamma" type="range" min="0.3" max="3" step="0.05" value="1.2">
@@ -216,16 +238,17 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
       <input id="white" type="range" min="0.5" max="1" step="0.01" value="1">
       <small>Helligkeit 0,5–0,99: hellere Flächen bleiben leer. 1 = aus.</small></div>
     <label class="check"><input id="linv" type="checkbox">Invertieren (für helle Linien auf dunklem Stoff)</label>
-    <div class="row"><label for="grow">Wachstum</label><output for="grow"></output>
+    <div class="row s-grow"><label for="grow">Wachstum</label><output for="grow"></output>
       <input id="grow" type="range" min="0.01" max="0.15" step="0.005" value="0.05"></div>
-    <div class="row"><label for="lsmooth">Ruhe der Linie</label><output for="lsmooth"></output>
+    <div class="row s-grow"><label for="lsmooth">Ruhe der Linie</label><output for="lsmooth"></output>
       <input id="lsmooth" type="range" min="0.02" max="0.4" step="0.01" value="0.15">
       <small>Niedrig = wilder und verschlungener, hoch = ruhigere Bögen.</small></div>
-    <div class="row"><label for="maxIt">Durchgänge</label><output for="maxIt"></output>
+    <div class="row s-grow"><label for="maxIt">Durchgänge</label><output for="maxIt"></output>
       <input id="maxIt" type="range" min="500" max="20000" step="100" value="4000"></div>
-    <div class="row"><label for="maxPts">Höchstzahl Punkte</label><output for="maxPts"></output>
+    <div class="row s-grow"><label for="maxPts">Höchstzahl Punkte</label><output for="maxPts"></output>
       <input id="maxPts" type="range" min="5000" max="120000" step="1000" value="60000"></div>
-    <p style="margin:10px 0 0;font-size:13px;color:var(--mute)">Die Linie startet als grobe Schlangenlinie über die ganze Fläche. Tippst du ins Bild, wächst sie stattdessen von dort aus. Regler wirken sofort auf die wachsende Linie.</p>
+    <p class="s-grow" style="margin:10px 0 0;font-size:13px;color:var(--mute)">Die Linie startet als grobe Schlangenlinie über die ganze Fläche. Tippst du ins Bild, wächst sie stattdessen von dort aus. Regler wirken sofort auf die wachsende Linie.</p>
+    <p class="s-scr" style="margin:10px 0 0;font-size:13px;color:var(--mute)">Der Stift zieht Schleifen und steuert immer dorthin, wo im Vergleich zur Vorlage noch Tinte fehlt. Tippe ins Bild, um dort zu beginnen.</p>
   </fieldset>
 
   <fieldset>
@@ -233,7 +256,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row"><label for="width">Breite (mm)</label><output for="width"></output>
       <input id="width" type="range" min="20" max="300" step="1" value="100"></div>
     <label class="check m-line"><input id="curves" type="checkbox" checked>Als Bézier-Kurven ausgeben</label>
-    <div class="row m-loop"><label for="thread">Fadenstärke (mm)</label><output for="thread"></output>
+    <div class="row m-loop"><label for="thread">Faden- oder Stiftbreite (mm)</label><output for="thread"></output>
       <input id="thread" type="range" min="0.1" max="1.5" step="0.05" value="0.4">
       <small>Für Vorschau und Strichstärke in der SVG.</small></div>
     <div class="row"><label for="stitch">Stichlänge (mm, 0 = glatte Linie)</label><output for="stitch"></output>
@@ -268,7 +291,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div><b>Helligkeit</b><p>Der Sollabstand hängt vom Grauwert ab: dunkel eng, hell weit. Wo es zu eng wird, zieht sich die Linie wieder zurück.</p></div>
     <div><b>Konturen</b><p>An scharfen Kanten im Motiv wird der Sollabstand kleiner. Die Linie verdichtet sich dort, und Umrisse treten hervor.</p></div>
   </div>
-  <p class="tip">Die SVG enthält eine einzige geschlossene Linie ohne Kreuzungen. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
+  <p class="tip">Stil „kreuzungsfrei“: eine einzige geschlossene Linie ohne Kreuzungen, gut für die Stickmaschine. Stil „überschneidend“: ein simulierter Stift zieht Schreibschrift-Schleifen, deren Größe und Vorschub sanft schwanken, und steuert immer zur Stelle mit dem größten Tintenmangel; Kanten erhöhen den Bedarf. Dunkle Bereiche bekommen viele überlagerte Schleifen, das gibt mehr Kontrast – ideal für Stiftplotter und Laser. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
 </section>
 <section class="how m-line">
   <h2>So entsteht die eine Linie</h2>
@@ -290,7 +313,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
    Kanten im Motiv ziehen die Linie an und verdichten sie. Alle Maße in mm. */
 let S=null,run=false,tm=0;
 self.onmessage=e=>{const m=e.data;
-  if(m.type==='init'){clearTimeout(tm);S=setup(m);run=true;tick()}
+  if(m.type==='init'){clearTimeout(tm);S=m.o.style==='scribble'?setupScr(m):setup(m);run=true;tick()}
   else if(m.type==='pause'){run=false;clearTimeout(tm)}
   else if(m.type==='resume'){if(S&&!run){if(S.it>=S.o.maxIt)S.o.maxIt=S.it+1000;S.done=false;S.idle=0;run=true;tick()}}
   else if(m.type==='params'){if(S){Object.assign(S.o,m.o);S.done=false;S.idle=0;if(!run){run=true;tick()}}}
@@ -298,7 +321,8 @@ self.onmessage=e=>{const m=e.data;
 function tick(){
   if(!run||!S)return;
   const t0=performance.now();
-  do{step(S);if(S.done)break}while(performance.now()-t0<30);
+  if(S.scr){for(let k=0;k<8&&!S.done;k++)stepScr(S)}
+  else do{step(S);if(S.done)break}while(performance.now()-t0<30);
   post();
   if(S.done){run=false;return}
   tm=setTimeout(tick,0);
@@ -306,7 +330,7 @@ function tick(){
 function post(){
   const n=S.X.length,a=new Float32Array(2*n);
   for(let i=0;i<n;i++){a[2*i]=S.X[i];a[2*i+1]=S.Y[i]}
-  self.postMessage({type:'frame',pts:a,n,it:S.it,done:S.done,full:S.full},[a.buffer]);
+  self.postMessage({type:'frame',pts:a,n,it:S.it,done:S.done,full:S.full,scr:!!S.scr,cov:S.scr?covScr(S):0,len:S.len||0},[a.buffer]);
 }
 function setup(m){
   const{w,h,B,E,o}=m,k=w/o.W;
@@ -416,13 +440,86 @@ function step(s){
   if(ins+del<Math.max(2,n*.0005))s.idle++;else s.idle=0;
   if(s.idle>200||s.it>=o.maxIt)s.done=true;
 }
+
+/* ===== Überschneidende Schleifen: ein simulierter Stift zieht Schreibschrift-Schleifen
+   und steuert dorthin, wo im Vergleich zur Vorlage noch Tinte fehlt. ===== */
+function setupScr(m){
+  const{w,h,B,E,o}=m,k=w/o.W,c=1,gw=Math.ceil(o.W/c),gh=Math.ceil(o.H/c);
+  const s={scr:true,w,h,k,B,E,o,W:o.W,H:o.H,it:0,st:0,done:false,full:false,gw,gh,c,len:0};
+  s.per=c*c/o.thread;s.tgt=new Float32Array(gw*gh);s.dep=new Float32Array(gw*gh);
+  let tot=0,bi=0,bv=-1;
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let t=0,b=0;
+    for(const a of[.2,.5,.8])for(const q of[.2,.5,.8]){const x=Math.min(o.W,(gx+a)*c),y=Math.min(o.H,(gy+q)*c);t+=tone(s,x,y);b+=samp(s,s.B,x,y);if(o.edge>0)t+=o.edge*samp(s,s.E,x,y)}
+    t=Math.min(1,t/9);b/=9;if(o.white<1&&(o.inv?1-b:b)>o.white)t=0;
+    const i=gy*gw+gx;s.tgt[i]=t*s.per*o.dens;tot+=s.tgt[i];if(s.tgt[i]>bv){bv=s.tgt[i];bi=i}}
+  s.tot=tot||1;
+  const sx=m.seed?m.seed[0]:(bi%gw+.5)*c,sy=m.seed?m.seed[1]:(Math.floor(bi/gw)+.5)*c;
+  s.ph=[0,0,0,0,0,0].map(()=>Math.random()*6.283);s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.phi=0;s.rr=o.loop;s.dir=1;s.travel=false;s.seek=null;
+  s.X=[sx+s.rr];s.Y=[sy];
+  return s;
+}
+function defScr(s,x,y){
+  if(x<0||y<0||x>s.W||y>s.H)return-5;
+  let u=x/s.c-.5,v=y/s.c-.5;const gw=s.gw,gh=s.gh;
+  if(u<0)u=0;if(v<0)v=0;if(u>gw-1.001)u=gw-1.001;if(v>gh-1.001)v=gh-1.001;
+  const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i=y0*gw+x0,j=Math.min(i+1,gw*gh-1),a=i+gw<gw*gh?i+gw:i,b=Math.min(a+1,gw*gh-1);
+  const D=q=>(s.tgt[q]-s.dep[q])/s.per;
+  return(D(i)*(1-fx)+D(j)*fx)*(1-fy)+(D(a)*(1-fx)+D(b)*fx)*fy;
+}
+function depScr(s,x,y,l){
+  let u=x/s.c-.5,v=y/s.c-.5;const gw=s.gw,gh=s.gh;
+  if(u<0)u=0;if(v<0)v=0;if(u>gw-1.001)u=gw-1.001;if(v>gh-1.001)v=gh-1.001;
+  const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i=y0*gw+x0;
+  s.dep[i]+=l*(1-fx)*(1-fy);s.dep[i+1]+=l*fx*(1-fy);s.dep[i+gw]+=l*(1-fx)*fy;s.dep[i+gw+1]+=l*fx*fy;
+}
+/* nächste Zelle, in der noch deutlich Tinte fehlt (ringförmige Suche) */
+function seekScr(s){
+  const gw=s.gw,gh=s.gh,cx=Math.min(gw-1,Math.max(0,Math.floor(s.cx/s.c))),cy=Math.min(gh-1,Math.max(0,Math.floor(s.cy/s.c))),th=.25;
+  for(let r=1;r<Math.max(gw,gh);r++){let best=null,bd=1e9;
+    for(let y=cy-r;y<=cy+r;y++){if(y<0||y>=gh)continue;const edge=y===cy-r||y===cy+r;
+      for(let x=cx-r;x<=cx+r;x+=edge?1:2*r){if(x<0||x>=gw)continue;const i=y*gw+x;
+        if((s.tgt[i]-s.dep[i])/s.per>th*Math.max(.2,s.tgt[i]/s.per)&&s.tgt[i]>0){const d=(x-cx)**2+(y-cy)**2;if(d<bd){bd=d;best={x:(x+.5)*s.c,y:(y+.5)*s.c}}}}}
+    if(best)return best}
+  return null;
+}
+function covScr(s){let m=0;for(let i=0;i<s.tgt.length;i++)m+=Math.max(0,s.tgt[i]-s.dep[i]);return 1-m/s.tot}
+function stepScr(s){
+  const o=s.o,r=o.loop,ds=Math.min(.2,r*.12);
+  for(let n=0;n<400&&!s.done;n++){
+    if(s.st%3===0){
+      const L=r*2.2;let bx=0,by=0,best=-9;
+      for(const a of[-1,-.5,0,.5,1]){const an=s.psi+a,d=defScr(s,s.cx+Math.cos(an)*L,s.cy+Math.sin(an)*L);if(d>best)best=d;const g=Math.max(0,d);bx+=Math.cos(an)*g*g;by+=Math.sin(an)*g*g}
+      let tg;
+      if(best<.08){if(!s.seek||s.st%90===0)s.seek=seekScr(s);if(!s.seek){s.done=true;break}
+        tg=Math.atan2(s.seek.y-s.cy,s.seek.x-s.cx);s.travel=true;if(Math.hypot(s.seek.x-s.cx,s.seek.y-s.cy)<r)s.seek=null}
+      else{tg=Math.atan2(by,bx);s.travel=false;s.seek=null}
+      let da=tg-s.psi;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+      const tr=.04+o.steer*.25;s.psi+=Math.max(-tr,Math.min(tr,da))+(Math.random()-.5)*o.noise*.5}
+    s.st++;
+    /* sanft schwankende Schleifengröße und Vorschub, kleinere Schleifen im Dunkeln */
+    const t=s.st*ds,P=s.ph,v=o.vary;
+    const m1=1+v*(.5*Math.sin(t*.09+P[0])+.3*Math.sin(t*.23+P[1])+.2*Math.sin(t*.61+P[2]));
+    const m2=1+v*(.5*Math.sin(t*.07+P[3])+.3*Math.sin(t*.19+P[4])+.2*Math.sin(t*.53+P[5]));
+    const Tl=Math.min(1,s.tgt[Math.min(s.gh-1,Math.max(0,Math.floor(s.cy/s.c)))*s.gw+Math.min(s.gw-1,Math.max(0,Math.floor(s.cx/s.c)))]/s.per/Math.max(.05,o.dens));
+    const rt=s.travel?r*.3:r*Math.max(.2,m1)*(1-.45*Tl);s.rr+=(rt-s.rr)*.02;
+    const dphi=ds/Math.max(.05,s.rr);s.phi+=dphi*s.dir;
+    const adv=(s.travel?3:o.adv*Math.max(.2,m2))*s.rr*dphi/(2*Math.PI);
+    s.cx+=Math.cos(s.psi)*adv;s.cy+=Math.sin(s.psi)*adv;
+    const m=s.rr;if(s.cx<m||s.cx>s.W-m){s.psi=Math.PI-s.psi;s.cx=Math.min(s.W-m,Math.max(m,s.cx))}
+    if(s.cy<m||s.cy>s.H-m){s.psi=-s.psi;s.cy=Math.min(s.H-m,Math.max(m,s.cy))}
+    if(o.noise>0&&Math.random()<.0004*o.noise)s.dir=-s.dir;
+    const px=s.cx+s.rr*Math.cos(s.phi),py=s.cy+s.rr*Math.sin(s.phi),q=s.X.length-1,lx=s.X[q],ly=s.Y[q],l=Math.hypot(px-lx,py-ly);
+    depScr(s,(px+lx)/2,(py+ly)/2,l);s.len+=l;s.X.push(px);s.Y.push(py);
+    if(s.len>o.maxLen*1000){s.done=true;s.full=true}}
+  s.it++;
+}
 </script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const PAD=8;
-const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread'];
-const sel=['mode','euler','bg'], chk=['inv','bridge','closed','colors','curves','ghost','linv'];
+const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','adv','vary','dens','steer','noise','maxLen'];
+const sel=['mode','euler','bg','lstyle'], chk=['inv','bridge','closed','colors','curves','ghost','linv'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
 const bgc=$('bgc'), bctx=bgc.getContext('2d'), out=$('out'), stage=$('stage');
@@ -904,6 +1001,7 @@ ids.forEach(i=>$(i).addEventListener('input',()=>{showOut();onParam(i)}));
 ['mode','euler'].forEach(i=>$(i).addEventListener('change',schedule));
 ['inv','bridge','closed'].forEach(i=>$(i).addEventListener('change',schedule));
 $('linv').addEventListener('change',()=>onParam('linv'));
+$('lstyle').addEventListener('change',()=>onParam('lstyle'));
 $('colors').addEventListener('change',rerenderOnly);$('curves').addEventListener('change',rerenderOnly);$('ghost').addEventListener('change',rerenderOnly);
 $('bg').addEventListener('change',()=>loopMode?drawLoopBg():drawBg());
 $('file').addEventListener('change',e=>loadFile(e.target.files[0]));
@@ -940,10 +1038,14 @@ $('play').addEventListener('click',()=>{
 /* ---------- Graustufen-Schleifen ---------- */
 let loopMode=false,userImg=false,worker=null,LP=null,LS=null,lpaused=false,lseed=null,drawQ=0;
 const loopc=$('loopc'),lctx=loopc.getContext('2d');
-const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv'];
-function LO(){const o=P();return{dmin:Math.min(o.dmin,o.dmax-.1),dmax:o.dmax,gamma:o.gamma,edge:o.edge,white:o.white,inv:o.linv,smooth:o.lsmooth,grow:o.grow,maxIt:o.maxIt,maxPts:o.maxPts,tight:.85,loose:.85}}
+const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv','loop','adv','vary','dens','steer','noise','maxLen','lstyle'];
+function LO(){const o=P();return{style:o.lstyle,dmin:Math.min(o.dmin,o.dmax-.1),dmax:o.dmax,gamma:o.gamma,edge:o.edge,white:o.white,inv:o.linv,smooth:o.lsmooth,grow:o.grow,maxIt:o.maxIt,maxPts:o.maxPts,tight:.85,loose:.85,
+  thread:o.thread,loop:o.loop,adv:o.adv,vary:o.vary,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
+const isScr=()=>$('lstyle').value==='scribble';
 function onParam(i){
   if(loopMode){
+    if(i==='lstyle'){document.body.classList.toggle('scr',isScr());clearTimeout(timer);timer=setTimeout(()=>startLoops(null),150);return}
+    if(isScr()&&(loopKeys.includes(i)||i==='thread')){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),200);return}
     if(loopKeys.includes(i)){if(worker&&LS){worker.postMessage({type:'params',o:LO()});lpaused=false;$('pause').textContent='Pause'}}
     else if(i==='width'){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),300)}
     else if(i==='thread'||i==='stitch'){drawLoop();if(LP)loopStats()}
@@ -992,22 +1094,25 @@ function drawLoop(){
   lctx.clearRect(0,0,cw,ch);
   const k=cw/LS.W,a=LP.pts,n=LP.n;
   lctx.lineWidth=Math.max(.7*dpr,P().thread*k);lctx.strokeStyle=getComputedStyle(stage).color;lctx.lineJoin='round';
-  lctx.beginPath();lctx.moveTo(a[0]*k,a[1]*k);for(let i=1;i<n;i++)lctx.lineTo(a[2*i]*k,a[2*i+1]*k);lctx.closePath();lctx.stroke();
+  lctx.lineCap='round';lctx.beginPath();lctx.moveTo(a[0]*k,a[1]*k);for(let i=1;i<n;i++)lctx.lineTo(a[2*i]*k,a[2*i+1]*k);if(!LP.scr)lctx.closePath();lctx.stroke();
   if(lseed){lctx.fillStyle='#ff4f00';lctx.beginPath();lctx.arc(lseed[0]*k,lseed[1]*k,4*dpr,0,7);lctx.fill()}
 }
-function loopLen(){let L=0;const a=LP.pts,n=LP.n;for(let i=0;i<n;i++){const j=i<n-1?i+1:0;L+=Math.hypot(a[2*j]-a[2*i],a[2*j+1]-a[2*i+1])}return L}
+function loopLen(){if(LP.scr)return LP.len;let L=0;const a=LP.pts,n=LP.n;for(let i=0;i<n;i++){const j=i<n-1?i+1:0;L+=Math.hypot(a[2*j]-a[2*i],a[2*j+1]-a[2*i+1])}return L}
 function loopStats(){
   if(!LP||!LS)return;const o=P(),L=loopLen(),sl=o.stitch>0?o.stitch:2.5;
   const st=[[LP.n.toLocaleString('de-DE'),'Punkte'],[(L/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' m','Linienlänge'],
-    [LP.it.toLocaleString('de-DE'),'Durchgänge'],[Math.round(L/sl).toLocaleString('de-DE'),'Stiche bei '+String(sl).replace('.',',')+' mm'],
+    LP.scr?[Math.round(LP.cov*100)+' %','Tinte verteilt']:[LP.it.toLocaleString('de-DE'),'Durchgänge'],[Math.round(L/sl).toLocaleString('de-DE'),'Stiche bei '+String(sl).replace('.',',')+' mm'],
     [f2(LS.W)+'×'+f2(LS.H),'mm'],[0,'Absetzer']];
   $('stats').innerHTML=st.map(s=>`<div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
-  if(LP.done){status(LP.full?'Fertig – Höchstzahl Punkte erreicht':'Fertig');$('pause').textContent='Weiter'}
-  else if(!lpaused)status('Wächst … Durchgang '+LP.it.toLocaleString('de-DE'));
+  if(LP.done){status(LP.full?(LP.scr?'Fertig – Höchstlänge erreicht':'Fertig – Höchstzahl Punkte erreicht'):'Fertig');$('pause').textContent='Weiter'}
+  else if(!lpaused)status(LP.scr?'Zeichnet … '+Math.round(LP.cov*100)+' %':'Wächst … Durchgang '+LP.it.toLocaleString('de-DE'));
 }
 function makeLoopSVG(){
   if(!LP||!LS)return'';
   const o=P(),a=LP.pts,n=LP.n;let p=[];for(let i=0;i<n;i++)p.push([a[2*i],a[2*i+1]]);
+  if(LP.scr){p=o.stitch>0?resample(p,o.stitch):rdp(p,.02);
+    const d='M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L');
+    return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`}
   for(let k=0;k<2;k++){const q=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length];q.push([.75*A[0]+.25*B[0],.75*A[1]+.25*B[1]],[.25*A[0]+.75*B[0],.25*A[1]+.75*B[1]])}p=q}
   if(o.stitch>0)p=resample(p.concat([p[0]]),o.stitch);
   const d='M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')+'Z';
@@ -1025,7 +1130,7 @@ function setMode(loop){
   if(loop===loopMode)return;loopMode=loop;document.body.classList.toggle('loops',loop);
   $('tabLine').setAttribute('aria-selected',String(!loop));$('tabLoop').setAttribute('aria-selected',String(loop));
   if($('bg').value!=='orig'&&$('bg').value!=='none')$('bg').value='orig';
-  if(loop){stopPlay();clearTimeout(timer);if(userImg)startLoops();else sampleLoop()}
+  if(loop){document.body.classList.toggle('scr',isScr());stopPlay();clearTimeout(timer);if(userImg)startLoops();else sampleLoop()}
   else{if(worker)worker.postMessage({type:'pause'});lpaused=true;if(userImg)schedule();else sample()}
 }
 $('tabLine').addEventListener('click',()=>setMode(false));$('tabLoop').addEventListener('click',()=>setMode(true));
