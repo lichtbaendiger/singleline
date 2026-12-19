@@ -73,7 +73,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 m
       <div id="drop">Bild hier ablegen</div>
     </div>
   </div>
-  <p id="sample">Beispielbild. Lade dein eigenes Bild hoch oder zieh es hierher.</p>
+  <p id="sample">Beispielbild (Gitarre, 100 × 77 px). Lade dein eigenes Bild hoch oder zieh es hierher.</p>
   <div class="legend">
     <span><i style="background:var(--ink)"></i>Linie</span>
     <span><i style="background:var(--acc)"></i>nachgestickt (Rückweg)</span>
@@ -115,7 +115,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
       <small>Bei dünnen Linien auf 0 lassen, sonst verschwinden sie.</small></div>
     <div class="row"><label for="thr">Schwellwert</label><output for="thr"></output>
       <input id="thr" type="range" min="1" max="254" step="1" value="128">
-      <div class="inline" style="grid-column:1/-1"><button class="btn" id="otsu" type="button">Automatisch</button><small>Grenze zwischen Schwarz und Weiß.</small></div></div>
+      <div class="inline" style="grid-column:1/-1"><button class="btn" id="otsu" type="button">Automatisch</button><small>Wird beim Laden automatisch gesetzt. Dünne, blasse Linien brauchen einen höheren Wert.</small></div></div>
     <label class="check"><input id="inv" type="checkbox">Invertieren (helle Linien auf dunklem Grund)</label>
     <div class="row"><label for="close">Lücken schließen</label><output for="close"></output>
       <input id="close" type="range" min="0" max="6" step="1" value="1"></div>
@@ -136,10 +136,12 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row"><label for="junction">Kreuzungen zusammenfassen (px)</label><output for="junction"></output>
       <input id="junction" type="range" min="0" max="40" step="1" value="18">
       <small>Beim Ausdünnen zerfällt eine Kreuzung in zwei Gabelungen. Liegen sie näher als dieser Wert, werden sie wieder zu einer Kreuzung, durch die der Weg geradeaus fährt.</small></div>
+    <div class="row"><label for="smooth">Glätten (px)</label><output for="smooth"></output>
+      <input id="smooth" type="range" min="0" max="25" step="0.5" value="6">
+      <small>Gleitender Mittelwert entlang der Linie. Höher = ruhigere Kurven, aber Ecken werden runder.</small></div>
     <div class="row"><label for="rdp">Vereinfachen (px)</label><output for="rdp"></output>
-      <input id="rdp" type="range" min="0" max="4" step="0.1" value="0.8"></div>
-    <div class="row"><label for="smooth">Glätten (Durchgänge)</label><output for="smooth"></output>
-      <input id="smooth" type="range" min="0" max="4" step="1" value="2"></div>
+      <input id="rdp" type="range" min="0" max="3" step="0.05" value="0.3">
+      <small>Weniger Punkte in der SVG, ohne die Form sichtbar zu ändern.</small></div>
   </fieldset>
 
   <fieldset>
@@ -158,6 +160,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <legend>4 · Ausgabe</legend>
     <div class="row"><label for="width">Breite (mm)</label><output for="width"></output>
       <input id="width" type="range" min="20" max="300" step="1" value="100"></div>
+    <label class="check"><input id="curves" type="checkbox" checked>Als Bézier-Kurven ausgeben</label>
     <div class="row"><label for="stitch">Stichlänge (mm, 0 = glatte Linie)</label><output for="stitch"></output>
       <input id="stitch" type="range" min="0" max="6" step="0.1" value="0">
       <small>Mit Wert &gt; 0 liegt in der SVG an jeder Einstichstelle ein Punkt.</small></div>
@@ -200,7 +203,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
 const $=id=>document.getElementById(id);
 const PAD=8;
 const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','width','stitch'];
-const sel=['mode','euler','bg'], chk=['inv','bridge','closed','colors'];
+const sel=['mode','euler','bg'], chk=['inv','bridge','closed','colors','curves'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
 const bgc=$('bgc'), bctx=bgc.getContext('2d'), out=$('out'), stage=$('stage');
@@ -309,12 +312,6 @@ function rdp(p,eps){
     for(let i=a+1;i<b;i++){const d=L>1e-9?Math.abs((p[i][0]-ax)*dy-(p[i][1]-ay)*dx)/L:Math.hypot(p[i][0]-ax,p[i][1]-ay);if(d>md){md=d;mi=i}}
     if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
   return p.filter((_,i)=>keep[i]);
-}
-function chaikin(p,n){
-  for(let k=0;k<n;k++){if(p.length<3)return p;const q=[p[0]];
-    for(let i=0;i<p.length-1;i++){const[x0,y0]=p[i],[x1,y1]=p[i+1];q.push([.75*x0+.25*x1,.75*y0+.25*y1],[.25*x0+.75*x1,.25*y0+.75*y1])}
-    q.push(p[p.length-1]);p=q}
-  return p;
 }
 function unionComps(nN,edges){
   const par=new Int32Array(nN);for(let i=0;i<nN;i++)par[i]=i;
@@ -446,10 +443,47 @@ function smoothTrails(nodes,edges,T){
   starts.sort((a,b)=>sc(a)-sc(b));
   const rest=[];for(let k=0;k<E;k++)rest.push(2*k);rest.sort((a,b)=>sc(a)-sc(b));
   for(const s of starts.concat(rest)){if(done[s>>1])continue;const run=[];let x=s;
-    for(;;){const k=x>>1;if(done[k])break;done[k]=1;run.push({e:edges[k],fwd:!(x&1)});const o=x^1,p=partner[o];if(p<0)break;
-      if(!done[p>>1]&&dir[o][0]*dir[p][0]+dir[o][1]*dir[p][1]>.5)turns++;x=p}
+    let sharp=false;
+    for(;;){const k=x>>1;if(done[k])break;done[k]=1;run.push({e:edges[k],fwd:!(x&1),sharp});const o=x^1,p=partner[o];if(p<0)break;
+      sharp=dir[o][0]*dir[p][0]+dir[o][1]*dir[p][1]>.5;if(!done[p>>1]&&sharp)turns++;x=p}
     runs.push(run)}
   return{runs,turns};
+}
+/* gleichmäßig im Abstand step abtasten */
+function uniform(p,step){
+  if(p.length<2)return p.slice();
+  const q=[p[0]];let acc=0;
+  for(let i=1;i<p.length;i++){let[x0,y0]=p[i-1];const[x1,y1]=p[i];let seg=Math.hypot(x1-x0,y1-y0);
+    while(acc+seg>=step){const t=(step-acc)/seg;x0+=(x1-x0)*t;y0+=(y1-y0)*t;q.push([x0,y0]);seg=Math.hypot(x1-x0,y1-y0);acc=0}
+    acc+=seg}
+  const L=p[p.length-1],Q=q[q.length-1];if(Math.hypot(L[0]-Q[0],L[1]-Q[1])>step*.3)q.push(L);else q[q.length-1]=L;
+  return q;
+}
+/* Gauß-Glättung entlang der Linie; Endpunkte bleiben fest (Punktspiegelung an den Enden) */
+function gauss(P,sig){
+  const n=P.length;if(!(sig>0)||n<3)return P;
+  const r=Math.ceil(sig*3),w=[];let ws=0;for(let k=-r;k<=r;k++){const v=Math.exp(-(k*k)/(2*sig*sig));w.push(v);ws+=v}
+  const a=P[0],b=P[n-1];
+  const Q=j=>{if(j<0){const m=Math.min(-j,n-1);return[2*a[0]-P[m][0],2*a[1]-P[m][1]]}if(j>n-1){const m=Math.max(2*(n-1)-j,0);return[2*b[0]-P[m][0],2*b[1]-P[m][1]]}return P[j]};
+  const out=new Array(n);out[0]=a;out[n-1]=b;
+  for(let i=1;i<n-1;i++){let x=0,y=0;for(let k=-r;k<=r;k++){const q=Q(i+k),v=w[k+r];x+=q[0]*v;y+=q[1]*v}out[i]=[x/ws,y/ws]}
+  return out;
+}
+/* Wege aus den Kanten zusammensetzen und als Ganzes glätten, nur an Kehrtwenden wird nicht geglättet */
+function buildPaths(runs,sig){
+  const res=[];
+  for(const run of runs){
+    const pieces=[];let P=[],K=[];
+    for(const it of run){
+      if(it.sharp&&P.length>1){const l=P[P.length-1],lk=K[K.length-1];pieces.push({P,K});P=[l];K=[lk]}
+      const u=uniform(it.fwd?it.e.pts:it.e.pts.slice().reverse(),1),kind=it.e.kind==='dup'?'dup':it.e.kind;
+      for(let i=P.length?1:0;i<u.length;i++){P.push(u[i]);K.push(kind)}}
+    if(P.length>1)pieces.push({P,K});
+    const pts=[],kinds=[];
+    for(const pc of pieces){const s=gauss(pc.P,sig);for(let i=pts.length?1:0;i<s.length;i++){pts.push(s[i]);kinds.push(pc.K[i])}}
+    if(pts.length>1)res.push({pts,kinds});
+  }
+  return res;
 }
 function vectorize(gray,w,h,o){
   const g=boxBlur(gray,w,h,o.blur),W=w+2*PAD,H=h+2*PAD;
@@ -464,13 +498,13 @@ function vectorize(gray,w,h,o){
   edges=mergeDeg2(nodes,edges);
   edges=prune(nodes,edges,o.spur);
   edges=mergeDeg2(nodes,mergeJunctions(nodes,edges,o.junction));
-  for(const e of edges){e.pts=chaikin(rdp(e.pts,o.rdp),o.smooth);e.len=plen(e.pts)}
   let nb=0;if(o.bridge){const r=addBridges(nodes,edges);edges=r.edges;nb=r.n}
   const lenLine=edges.filter(e=>e.kind==='line').reduce((s,e)=>s+e.len,0),lenBridge=edges.filter(e=>e.kind==='bridge').reduce((s,e)=>s+e.len,0);
   const all=eulerize(nodes,edges,o).edges;
   const lenDup=all.filter(e=>e.kind==='dup').reduce((s,e)=>s+e.len,0);
   const{runs,turns}=smoothTrails(nodes,all,Math.max(8,o.junction));
-  return{w,h,W,H,bin,skel:b,runs,turns,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
+  const paths=buildPaths(runs,o.smooth);
+  return{w,h,W,H,bin,skel:b,runs,paths,turns,nodes:nodes.length,nb,lenLine,lenBridge,lenDup,edgesN:edges.length};
 }
 
 /* ---------- Ausgabe ---------- */
@@ -489,12 +523,14 @@ const f2=v=>(Math.round(v*100)/100).toString();
 function render(r,o){
   const sc=o.width/r.w,Wmm=o.width,Hmm=r.h*sc;
   const T=p=>[(p[0]-PAD+.5)*sc,(p[1]-PAD+.5)*sc];
-  const lines=[],segs={line:[],dup:[],bridge:[]};
-  for(const run of r.runs){let pts=[];
-    for(const{e,fwd}of run){const p=(fwd?e.pts:e.pts.slice().reverse()).map(T);
-      segs[e.kind==='dup'?'dup':e.kind].push(p);pts=pts.length?pts.concat(p.slice(1)):p}
-    if(pts.length>1)lines.push(resample(pts,o.stitch))}
-  const d=lines.map(p=>'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
+  const lines=[],segs={line:[],dup:[],bridge:[]},curve=o.curves&&!(o.stitch>0);
+  for(const pa of r.paths){const pts=pa.pts.map(T);
+    let cur=null,ck='';pts.forEach((p,i)=>{if(i===0)return;const k=pa.kinds[i];if(k!==ck){cur=[pts[i-1]];segs[k].push(cur);ck=k}cur.push(p)});
+    lines.push(o.stitch>0?resample(pts,o.stitch):rdp(pts,o.rdp*sc))}
+  const bez=p=>{if(p.length<3)return'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L');let s='M'+f2(p[0][0])+','+f2(p[0][1]);
+    for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],d=p[Math.min(p.length-1,i+2)];
+      s+='C'+f2(b[0]+(c[0]-a[0])/6)+','+f2(b[1]+(c[1]-a[1])/6)+' '+f2(c[0]-(d[0]-b[0])/6)+','+f2(c[1]-(d[1]-b[1])/6)+' '+f2(c[0])+','+f2(c[1])}return s};
+  const d=lines.map(p=>curve?bez(p):'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
   const sw=Math.max(.3,Wmm/300);
   svgText=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(Wmm)}mm" height="${f2(Hmm)}mm" viewBox="0 0 ${f2(Wmm)} ${f2(Hmm)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(sw)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
   stage.style.aspectRatio=`${r.w}/${r.h}`;
@@ -508,15 +544,15 @@ function render(r,o){
     (first?`<circle cx="${f2(first[0])}" cy="${f2(first[1])}" r="${f2(sw*3)}" fill="#1fa35b"/>`:'')+
     (last&&o.closed===false?`<circle cx="${f2(last[0])}" cy="${f2(last[1])}" r="${f2(sw*2.2)}" fill="none" stroke="#1fa35b" stroke-width="${f2(sw)}"/>`:'')+
     `<circle id="needle" r="${f2(sw*3)}" fill="var(--acc)" style="display:none"/>`;
-  const jumps=Math.max(0,lines.length-1),total=(r.lenLine+r.lenBridge+r.lenDup)*sc;
-  let stitches=0;if(o.stitch>0)for(const l of lines)stitches+=l.length;
+  const jumps=Math.max(0,lines.length-1),total=r.paths.reduce((t,pa)=>t+plen(pa.pts),0)*sc;
+  let stitches=0,pc=0;for(const l of lines){stitches+=l.length;pc+=l.length}
   const st=[
     [lines.length?jumps:'–','Absetzer',jumps>0],
     [Math.round(total)+' mm','Gesamtweg'],
     [r.lenLine?Math.round(r.lenDup/(r.lenLine+r.lenBridge)*100)+' %':'–','nachgestickt'],
     [r.nb,'Brücken'],
     [r.turns,'Kehrtwenden',r.turns>0],
-    [o.stitch>0?stitches.toLocaleString('de-DE'):r.edgesN,o.stitch>0?'Stiche':'Linienstücke'],
+    [stitches.toLocaleString('de-DE'),o.stitch>0?'Stiche':(curve?'Kurvenpunkte':'Punkte')],
     [f2(Wmm)+'×'+f2(Hmm),'mm']];
   $('stats').innerHTML=st.map(s=>`<div class="${s[2]?'warn':''}"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
   drawBg(r,o);
@@ -552,9 +588,9 @@ function process(){
 function schedule(){stopPlay();clearTimeout(timer);status('Berechne …');timer=setTimeout(process,250)}
 function rerenderOnly(){if(lastRes){stopPlay();const o=P();render(lastRes,o)}}
 
-function loadURL(url,name){
+function loadURL(url,name,label){
   const im=new Image();
-  im.onload=()=>{src=im;srcName=name;$('sample').textContent=name+' · '+im.naturalWidth+'×'+im.naturalHeight+' px';schedule()};
+  im.onload=()=>{src=im;srcName=name;$('sample').textContent=label||name+' · '+im.naturalWidth+'×'+im.naturalHeight+' px';autoThr();schedule()};
   im.onerror=()=>status('Bild konnte nicht gelesen werden.');
   im.src=url;
 }
@@ -575,24 +611,17 @@ function loadFile(f){
   }else loadURL(URL.createObjectURL(f),name);
 }
 function sample(){
-  const c=document.createElement('canvas');c.width=600;c.height=420;const x=c.getContext('2d');
-  x.fillStyle='#fff';x.fillRect(0,0,600,420);x.strokeStyle='#111';x.lineWidth=12;x.lineCap='round';x.lineJoin='round';
-  x.beginPath();x.moveTo(230,400);x.bezierCurveTo(240,320,215,270,230,205);x.stroke();
-  x.beginPath();x.moveTo(228,320);x.bezierCurveTo(180,300,150,320,140,350);x.bezierCurveTo(185,360,215,345,228,320);x.stroke();
-  for(let i=0;i<6;i++){const a=i/6*Math.PI*2-Math.PI/2;x.beginPath();x.ellipse(230+Math.cos(a)*55,140+Math.sin(a)*55,30,48,a+Math.PI/2,0,Math.PI*2);x.stroke()}
-  x.beginPath();x.arc(230,140,22,0,Math.PI*2);x.stroke();
-  x.beginPath();x.moveTo(460,190);x.bezierCurveTo(420,140,360,170,380,220);x.bezierCurveTo(395,255,440,280,460,310);x.bezierCurveTo(480,280,525,255,540,220);x.bezierCurveTo(560,170,500,140,460,190);x.stroke();
-  x.beginPath();x.moveTo(330,395);x.lineTo(560,395);x.stroke();
-  src=c;srcName='beispiel';
+  loadURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABNCAIAAADfI1b9AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAALiMAAC4jAXilP3YAAANmaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8P3hwYWNrZXQgYmVnaW49J++7vycgaWQ9J1c1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCc/Pg0KPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0idXVpZDpmYWY1YmRkNS1iYTNkLTExZGEtYWQzMS1kMzNkNzUxODJmMWIiIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyI+PGRjOmNyZWF0b3I+PHJkZjpTZXEgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOmxpPlRob21hczwvcmRmOmxpPjwvcmRmOlNlcT4NCgkJCTwvZGM6Y3JlYXRvcj48L3JkZjpEZXNjcmlwdGlvbj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0idXVpZDpmYWY1YmRkNS1iYTNkLTExZGEtYWQzMS1kMzNkNzUxODJmMWIiIHhtbG5zOmV4aWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vZXhpZi8xLjAvIj48ZXhpZjpEYXRlVGltZU9yaWdpbmFsPjIwMjYtMTItMTlUMDk6NDY6NDEuNjAxPC9leGlmOkRhdGVUaW1lT3JpZ2luYWw+PC9yZGY6RGVzY3JpcHRpb24+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9InV1aWQ6ZmFmNWJkZDUtYmEzZC0xMWRhLWFkMzEtZDMzZDc1MTgyZjFiIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTEyLTE5VDA5OjQ2OjQxLjYwMTwveG1wOkNyZWF0ZURhdGU+PC9yZGY6RGVzY3JpcHRpb24+PC9yZGY6UkRGPjwveDp4bXBtZXRhPg0KPD94cGFja2V0IGVuZD0ndyc/PjVGU+UAAAAhdEVYdENyZWF0aW9uIFRpbWUAMjAyNjoxMjoxOSAwOTo0Njo0MaBeqgsAAAwaSURBVHhe5ZxrUBNXGIYXEJGOlKpMERWiRGjCQES5pAkXiaNRFJGiw4xWYysdYKbFIoxtbaeWtmOpgheQztipdEovEomIiG1wbK2WcmlBYAWEBCwEwiZtEu4hkVy2P3bYbg5CEZMsxOfXfu/37p93Ts4u55zFDkVR6NlDp9NRqdSenh65XC6XywMDA0HH47B7BsMSi8UvvvjiJ598Ul1d7ePj4+TkxOPxIiMjQd9k0GcPT0/PV199dfv27Z2dnSiK9vX1sdlsjUYD+ibxDIXV2tq6Zs2alJQUGo1WV1dHbHl7exPLqXiGwvrwww8LCgqYTGZFRQUuFhYWhoaGmvimxvbnLJlMplAoDhw4MDY2FhwcnJaWxmQysdaXX365cuVKLpe7cOFC8LbHAqZnW8hksrKysl27dp0/fz4uLk4ul+Ot48eP37p1y8T9f9iD4dkQBQUFGRkZKIoqlUoIgkpLS93d3bGWSqVqbW3dvHkzeM/0gOnZEIWFhWvXrvX19QUbKEqhUEBpBtjyyHJ1dc3MzBSJRICenJx89+5dQJwJtjzBBwQEwDBsb28yICoqKhAEOXToEFGcIbY8snx9fQcHBwGxvr5+hn/cTMaWw4JheOnSpURFKpV2d3dv2LCBKD4B4CRmK+zYsWNwcJBCocTExNTU1ERERKSmpnp6eoK+J8E2w6qtrc3KysKuw8LCkpKSNBpNZ2en0WgErU+CDYbV0tJy7NgxvPTy8jJpPwU2GBaNRsNH0DvvvPPgwQPQMVtsbYJnMpkwDNvZ2UEQVF5e7u/vT6fTQdOsAdObz3zxxRe3b9/GriUSSVJSEuh4OmwnrJMnT9bU1OAllUo1aZsDG/kZDg4OVlVVvfzyy1hZWFiYm5sLmp4eML35yfr163U6HXZ9/vz5X3/9FXSYA1sYWenp6Xw+f8GCBRAEtbe39/b2RkVFgSazAKY33yguLr58+TJeJiYm9vb2mjjMx/wOSywWp6Wl4WV6enp7e7uJw6zM47D0ej2DwcDLjz/+uKGhwcRhbuZxWLt27erv78euHz16NPNNmlkzX8M6ffp0VVUVXoaEhIyPj5s4LMC8fBpWVlY6ODiw2WysfOONN65evero6Aj6zA6YHtkgCNLR0QGqBBQKxZ49e/ASGGIWZW6twQcGBq5bt27JkiXnzp0DexPQaLS2tjbsT+Uff/xRqVQePHgQNFkIMD2SGBgYSE1N1ev1KIpqtVoWiwU6UBRF0aSkpO7ubrx85ZVXVCqVicOSzJWwEhMTJRIJdp2QkKBQKEAHih4+fBg794JhxlW9GTInJniRSOTq6url5QVB0KVLl/bu3evm5gZ4+Hz+xo0bqVQqVqakpMxu7+9pmBNhXbhwISUlBbu+fft2cHAwYGhvb29oaIiPj8fKK1eucDic1atXAzaLAw41q/Pw4cO33noLLxkMBjZz4QAvnDU1NadOnSIarAb5YV2+fLm4uBgvfXx8TNoounnz5tHRUexaoVAkJCQABqtBflixsbEDAwN4GR8fT3zAXb9+/dtvv8XLt99+e/q3MItC8pylUqkcHR1feOEFXCkpKcG217Va7YkTJ1asWHHgwAGs9fDhQ6PRuHbt2v/uty4kh9XV1TV5M/306dNBQUFbtmyRyWRBQUGYeO/ePT6fn5eXB5itCjjUrAuPx0MQBFRRFF8jxomIiJjJgWKLQubIamlpWbVqlYeHB1H09vauq6vD1ohxzp49m5WVtWjRIqJIAmB61kKlUsXHxwMidkrvs88+y8zMxMW2trajR4+a+EiCtLAYDIZAICAqRUVFV69eRVF0fHw8KCgI148cOSISiYhOsrB2WAaDQSwW79u3D9ARBOHxeHiJBycQCPh8vomVPKwXllarfe+99/z9/dPS0ohHrDGys7OJ+8koikZFRanVauKGIOlYI6yOjo7XX3+dxWK1traCPRTFPqb5888/AVEikezfv//QoUOAjqJoc3Mz8T3Walj2aajVao8cOZKfn//pp59WV1f7+fmBDgjicrmdnZ0UCgXQvby8KBTKkiVLRkdHMcVgMCgUCn9//4sXL2ZkZAB+awCmZz6qq6vZbLZYLAYbE/zwww8MBmNkZARsTMBisX777bctW7bQ6XQ2m81gMBISEgwGA4qi77//fnNzM3iDhbFUWJWVlTk5OaA6gVwu53A4paWlwAIDERiGjx8/jl0bjUbgjZTL5Q4PDxMVK2CRsOrq6k6cONHX1wc2ULS/v7+xsXHfvn1qtRrsmZKXl3fnzh1QRVEURfPz8y109GN6zB/W+Ph4SEgIqBKY4ZFhYDUCJysrq7a2FlStgvkneKFQePjwYVCd4IMPPvjpp59AdRI6nU4mkxFXIyAI0uv127Zt6+/vx7+BszLmD+uPP/6Y5hOGnp6eyevrk5FIJPgeKkZRUVFoaKhAIDh16hRRtybmD0sqlS5btgxUJ0hOTubz+aA6iX/++Qfbv4Ag6Pr160wm09nZuaGhwcXFBbRaEfOHtWDBAoPBAKoThIeHBwUFff3112DDFJFIhJ8yVqvVx44di4uLA01Wx/xh+fj49PX1gSqB8PDwFStWvPnmm42NjWBvgs7OTk9PTwiCEhMTIyIi5kJSFgkrKipq+h09Ozu7bdu2HT16tLy8XC6Xa7Va0AFBYrF4+fLlEAT9/vvvq1atAttkAT4enxq5XL53715QnYKpXiPodLrRaBQKhRcvXgR75GH+keXu7r506dKuri6w8Th6eno4HM7Y2BhRHBsbW758uZ2dXUlJCZfLJbbIxfxhQRAUGxv7888/g+oUnD17Njs7m6j09PRgm9INDQ3AojO5WCQsLpd78uRJUJ0CGo32yy+/EJX79++HhIQgCBIQEAAsxpOLRcKCIIjH403zsCOyaNEitVqt1+txBYZhOp2uVConr9uQi6XC2r17t0AgANXHgS084CNIr9cLhUJ/f//6+noWiwW6SeUJwtJqtZmZmdHR0RQK5aWXXtq6deuVK1dA0wQODg7YYNFqtRs3bkxLSwMdE/T39/v6+uKlRCIJDw+HIKipqcnHx8fESjrg43EK7ty5ExkZ2djYODQ0hCnDw8N8Pp9Kpebm5gJmg8EgFAoLCgpQFB0dHV23bl1FRcWOHTsAG8b3339/7do1vMQ+kZDJZPv37zfxzQFmFFZOTk5eXh6oTnD37t2YmBgYhsfGxjClrKwsOjqa6ImJiWlsbCTuBuIQz3rcunXrwoULk4+HzBH+52d48+bNPXv2sNns1NRUsDdBZGTkd999V1JSEh0dzWQyvb29h4eHgXWY8vLy+Ph4R0fH/Px8og5BkJubG4IgIpGoqKhIqVTu3Lnz/v37fn5+wH8ZmBN88803bW1tYIYoWldX99FHH3311VdKpRLsTc2jR49AicClS5dWr149+Shabm5uenp6aWkp9pFJRkYGPkjnFHYymezMmTNlZWUuLi50Ot3V1VWhUMAwzOPxtm/fPs3K1KzZvXs3giDR0dEHDx50d3fHTzDAMHzjxg2BQNDU1ATeMzf47xy8TqdTqVQajcbFxWXZsmXYQXMLkZ2d7eHhUVlZ2dLSMjQ09Nxzz/3999+vvfZabGwsfsZoDkLaRwOff/55fX19XFwcNpfhH5OMjIzIZDKxWNzR0SGVStVqtZOTU3BwcGRkJOnvqKSFhR37q6qqysnJkcvlVCrV3t5eKpV6eHj4+fkFBgZSqVQ3NzcnJyeDwfDgwYMbN25IpVI/Pz/gD8nZodfrsVMBDg4OCxcunOHPiMywiGCbgC4uLsB/cCIyNDQkk8mSkpLy8/MZDAbYnhq9Xt/S0tLX11dbW9vU1CQSiRYvXvz888/b29trNJqBgQFHR0cqlbphwwbsaT7Vy/BcCWvmaLXarKwsiURy7tw5YPsHoLe3t7q6+ubNmzAM79y5c82aNevXr/fy8pp8l9FoHBoa6u7uvnfvXmtra2VlJZfLpdPpHA7Hzc0NfwTNv7AwEARJTk4eGRl59913w8LCFi9ebG9vj52Ra25uFgqFJSUlmzZt2rp1K4vFWrlyJXj/tOh0OrFY/Ndff127dk0sFjs7O4eGhoaFhc3XsDA0Gg2fzy8uLkYQZHBw0NnZOSAggMPhbNq0iUajge7ZMjo62tXVpdFo/gVa4sd9itiTgAAAAABJRU5ErkJggg==','gitarre',$('sample').textContent);
 }
 
 ids.forEach(i=>$(i).addEventListener('input',()=>{showOut();schedule()}));
 ['mode','euler'].forEach(i=>$(i).addEventListener('change',schedule));
 ['inv','bridge','closed'].forEach(i=>$(i).addEventListener('change',schedule));
-$('colors').addEventListener('change',rerenderOnly);
+$('colors').addEventListener('change',rerenderOnly);$('curves').addEventListener('change',rerenderOnly);
 $('bg').addEventListener('change',()=>drawBg());
 $('file').addEventListener('change',e=>loadFile(e.target.files[0]));
-$('otsu').addEventListener('click',()=>{if(!src)return;const o=P();const{g,w,h}=raster(o);$('thr').value=Math.min(254,Math.max(1,otsu(boxBlur(g,w,h,o.blur))));showOut();schedule()});
+function autoThr(){if(!src)return;const o=P();const{g,w,h}=raster(o);$('thr').value=Math.min(254,Math.max(1,otsu(boxBlur(g,w,h,o.blur))));showOut()}
+$('otsu').addEventListener('click',()=>{autoThr();schedule()});
 const view=document.querySelector('.view');
 ['dragenter','dragover'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();view.classList.add('dragging')}));
 ['dragleave','drop'].forEach(t=>view.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!view.contains(e.relatedTarget))view.classList.remove('dragging')}));
@@ -619,7 +648,7 @@ $('play').addEventListener('click',()=>{
   playing=requestAnimationFrame(step);
 });
 
-showOut();sample();process();
+showOut();sample();
 }
 </script>
 </body>
