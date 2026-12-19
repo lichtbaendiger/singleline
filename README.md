@@ -1,6 +1,11 @@
 # singleline
 
-Webapp, die ein Schwarzweiß-Bild (JPG, PNG oder SVG) in **eine einzige durchgehende Linie ohne Absetzen** umwandelt und als SVG ausgibt – gedacht für Stickmaschinen, Plotter oder Lasergravur.
+Webapp, die ein Bild (JPG, PNG oder SVG) in **eine einzige durchgehende Linie ohne Absetzen** umwandelt und als SVG ausgibt – gedacht für Stickmaschinen, Plotter oder Lasergravur. Zwei Modi:
+
+- **Strichzeichnung → eine Linie:** zeichnet die Linien einer Schwarzweiß-Grafik in einem Zug nach.
+- **Graustufen → Schleifen:** zeichnet ein Graustufenbild mit Schleifen nach, die in dunklen Bereichen dichter laufen. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild. Zwei Stile:
+  - *kreuzungsfrei wachsend* – eine geschlossene Linie, die sich nie kreuzt (für die Stickmaschine),
+  - *überschneidend* – schwungvolle, sich überlagernde Stiftschleifen mit mehr Kontrast (für Stiftplotter und Laser).
 
 Alles läuft lokal im Browser, es gibt keinen Server und keine Abhängigkeiten. Einfach `index.html` öffnen (oder per GitHub Pages ausliefern).
 
@@ -15,7 +20,7 @@ Alles läuft lokal im Browser, es gibt keinen Server und keine Abhängigkeiten. 
 7. **Iterative Feinanpassung** – eine aktive Kontur: In jedem Durchgang wird jeder Punkt quer zur Laufrichtung zur Mitte des gezeichneten Strichs gezogen (dunkelgewichteter Schwerpunkt im Helligkeitsprofil), danach glättet ein Laplace-Schritt die Linie. Stellen, an denen das Profil eine Kreuzung oder Fläche trifft, werden ausgelassen. So bekommen kleine Schlaufen, die beim Ausdünnen und Glätten geschrumpft sind, wieder ihre Form. Die Abweichung (95. Perzentil) wird je Durchgang angezeigt.
 8. **Ausgabe** – SVG in Millimetern mit genau einem Pfad: mit Douglas-Peucker vereinfacht und als Bézier-Kurven (Catmull-Rom) oder als Polylinie mit gleichmäßiger Stichlänge.
 
-## Ablauf: Graustufen → Schleifen
+## Ablauf: Graustufen → Schleifen, Stil „kreuzungsfrei“
 
 Differential Growth in einem Web Worker, alle Maße in Millimetern:
 
@@ -25,6 +30,15 @@ Differential Growth in einem Web Worker, alle Maße in Millimetern:
 4. **Wachsen und Schrumpfen** – wo kein gefalteter Nachbar näher als der Sollabstand ist, werden Punkte eingefügt; wo es enger ist, werden welche entfernt. So regelt sich die Dichte auf den Grauwert ein.
 5. **Kreuzungsschutz** – Bewegungen, Einfüge- und Löschschritte, die zwei Glieder zum Schneiden bringen würden, werden zurückgenommen. Die Linie bleibt eine einfache geschlossene Kurve.
 6. **Ausgabe** – zweimal Chaikin-geglättet, als geschlossener Pfad, optional mit gleichmäßiger Stichlänge.
+
+## Ablauf: Graustufen → Schleifen, Stil „überschneidend“
+
+Ein simulierter Stift, ebenfalls im Web Worker:
+
+1. **Tintenbedarf** – auf einem 1-mm-Raster wird aus Grauwert (mit Gamma), Konturen und „Tintenmenge“ berechnet, wie viel Linie (in mm) jede Zelle braucht; die Stiftbreite bestimmt, wie viel Linie volle Deckung bedeutet.
+2. **Schleifen** – der Stift kreist um einen Mittelpunkt (Trochoide), der sich langsam vorwärts bewegt. Größe und Vorschub der Schleifen schwanken sanft (überlagerte Sinusschwingungen mit Zufallsphasen), im Dunkeln werden die Schleifen kleiner.
+3. **Lenkung** – fünf Fühler vor dem Mittelpunkt messen den verbleibenden Tintenmangel; der Stift dreht begrenzt in Richtung des größten Mangels, mit etwas Zufall. Ist in der Nähe nichts mehr zu tun, fährt er mit kleinen, gestreckten Schleifen zur nächsten Zelle mit Bedarf.
+4. **Ende** – wenn keine Zelle mehr deutlich Tinte braucht oder die Höchstlänge erreicht ist. Ausgabe als ein offener Pfad.
 
 ## Parameter (Strichzeichnung)
 
@@ -38,7 +52,10 @@ Differential Growth in einem Web Worker, alle Maße in Millimetern:
 
 ## Parameter (Schleifen)
 
-Abstand im Dunkeln / im Hellen (mm), Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Wachstum, Ruhe der Linie, Durchgänge, Höchstzahl Punkte, Fadenstärke. Die Regler wirken live auf die wachsende Linie.
+Gemeinsam: Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Faden- oder Stiftbreite.
+
+- *kreuzungsfrei:* Abstand im Dunkeln / im Hellen (mm), Wachstum, Ruhe der Linie, Durchgänge, Höchstzahl Punkte – die Regler wirken live auf die wachsende Linie.
+- *überschneidend:* Schleifengröße, Vorschub je Schleife, Lebendigkeit, Tintenmenge, Lenkung zu dunklen Stellen, Unruhe, Höchstlänge – jede Änderung zeichnet sofort neu.
 
 Die Vorschau markiert Rückwege orange und Brücken blau; „Stickweg abspielen“ zeigt die Reihenfolge der Nadel.
 
