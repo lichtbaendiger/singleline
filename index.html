@@ -40,7 +40,11 @@ header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 max(4vw,16px) 14px}
 .tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body.loops .m-line,body:not(.loops) .m-loop,body.scr .s-grow,body:not(.scr) .s-scr{display:none!important}
+body.loops .m-line,body:not(.loops) .m-loop,body.scr .s-grow,body:not(.scr) .s-scr,body:not(.col) .c-on,body.col.scr .c-off{display:none!important}
+.pens{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pens label{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;color:var(--mute)}
+.pens input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--bg)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:5px;vertical-align:middle;box-shadow:0 0 0 1px var(--line)}
 .file{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
@@ -209,6 +213,30 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
         <option value="grow">Kreuzungsfrei wachsend – für Stickmaschine</option>
         <option value="scribble">Überschneidende Schleifen – für Stiftplotter und Laser</option>
       </select></div>
+    <label class="check s-scr"><input id="multi" type="checkbox">Mehrfarbig – ein Stift je Farbe</label>
+    <div class="s-scr c-on">
+      <div class="row" style="grid-template-columns:1fr"><label for="cpreset">Farbsatz</label>
+        <select id="cpreset">
+          <option value="cmyk">Cyan, Magenta, Gelb + Schwarz – helles Papier</option>
+          <option value="rgbk">Rot, Grün, Blau + Schwarz – helles Papier</option>
+          <option value="rgbw">Rot, Grün, Blau + Weiß – dunkles Papier</option>
+          <option value="cmy">Cyan, Magenta, Gelb – helles Papier</option>
+          <option value="rgb">Rot, Grün, Blau – dunkles Papier</option>
+          <option value="custom">Eigene Farben</option>
+        </select></div>
+      <div class="row"><label for="npen">Anzahl Stifte</label><output for="npen"></output>
+        <input id="npen" type="range" min="1" max="6" step="1" value="4"></div>
+      <div class="pens">
+        <label>Papier<input id="paper" type="color" value="#ffffff"></label>
+        <label>Stift 1<input id="pen1" type="color" value="#00a0e0"></label>
+        <label>Stift 2<input id="pen2" type="color" value="#e0007a"></label>
+        <label>Stift 3<input id="pen3" type="color" value="#ffd800"></label>
+        <label>Stift 4<input id="pen4" type="color" value="#111111"></label>
+        <label>Stift 5<input id="pen5" type="color" value="#7a3e00"></label>
+        <label>Stift 6<input id="pen6" type="color" value="#808080"></label>
+      </div>
+      <small style="display:block;margin-top:6px;color:var(--mute);font-size:13px">Das Bild wird in Anteile je Stift zerlegt. Jeder Stift zeichnet eine eigene durchgehende Linie, in der Reihenfolge der Stifte. Die SVG enthält eine Ebene pro Stift.</small>
+    </div>
     <div class="row s-scr"><label for="loop">Kleinste Schleife (Radius, mm)</label><output for="loop"></output>
       <input id="loop" type="range" min="0.3" max="10" step="0.1" value="1.5"></div>
     <div class="row s-scr"><label for="loopMax">Größte Schleife (Radius, mm)</label><output for="loopMax"></output>
@@ -241,7 +269,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row"><label for="white">Helle Flächen frei lassen ab</label><output for="white"></output>
       <input id="white" type="range" min="0.5" max="1" step="0.01" value="1">
       <small>Helligkeit 0,5–0,99: hellere Flächen bleiben leer. 1 = aus.</small></div>
-    <label class="check"><input id="linv" type="checkbox">Invertieren (heller Stift auf dunklem Grund)</label>
+    <label class="check c-off"><input id="linv" type="checkbox">Invertieren (heller Stift auf dunklem Grund)</label>
     <div class="row s-grow"><label for="grow">Wachstum</label><output for="grow"></output>
       <input id="grow" type="range" min="0.01" max="0.15" step="0.005" value="0.05"></div>
     <div class="row s-grow"><label for="lsmooth">Ruhe der Linie</label><output for="lsmooth"></output>
@@ -317,21 +345,23 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
    Kanten im Motiv ziehen die Linie an und verdichten sie. Alle Maße in mm. */
 let S=null,run=false,tm=0;
 self.onmessage=e=>{const m=e.data;
-  if(m.type==='init'){clearTimeout(tm);S=m.o.style==='scribble'?setupScr(m):setup(m);run=true;tick()}
+  if(m.type==='init'){clearTimeout(tm);S=m.pens?setupMulti(m):m.o.style==='scribble'?setupScr(m):setup(m);run=true;tick()}
   else if(m.type==='pause'){run=false;clearTimeout(tm)}
-  else if(m.type==='resume'){if(S&&!run){if(S.it>=S.o.maxIt)S.o.maxIt=S.it+1000;S.done=false;S.idle=0;run=true;tick()}}
+  else if(m.type==='resume'){if(S&&!run){if(S.o&&S.it>=S.o.maxIt)S.o.maxIt=S.it+1000;S.done=false;S.idle=0;run=true;tick()}}
   else if(m.type==='params'){if(S){Object.assign(S.o,m.o);S.done=false;S.idle=0;if(!run){run=true;tick()}}}
 };
 function tick(){
   if(!run||!S)return;
   const t0=performance.now();
-  if(S.scr){for(let k=0;k<8&&!S.done;k++)stepScr(S)}
+  if(S.multi){for(let k=0;k<8&&!S.done;k++)stepMulti(S)}
+  else if(S.scr){for(let k=0;k<8&&!S.done;k++)stepScr(S)}
   else do{step(S);if(S.done)break}while(performance.now()-t0<30);
   post();
   if(S.done){run=false;return}
   tm=setTimeout(tick,0);
 }
 function post(){
+  if(S.multi)return postMulti();
   const n=S.X.length,a=new Float32Array(2*n);
   for(let i=0;i<n;i++){a[2*i]=S.X[i];a[2*i+1]=S.Y[i]}
   self.postMessage({type:'frame',pts:a,n,it:S.it,done:S.done,full:S.full,scr:!!S.scr,cov:S.scr?covScr(S):0,len:S.len||0},[a.buffer]);
@@ -529,13 +559,35 @@ function stepScr(s){
     if(s.len>o.maxLen*1000){s.done=true;s.full=true}}
   s.it++;
 }
+
+/* ===== Mehrfarbig: je Stift eine eigene durchgehende Schleifenlinie, nacheinander gezeichnet ===== */
+function setupMulti(m){
+  const M={multi:true,scr:true,m,cur:0,st:[],done:false,full:false,it:0,len:0};
+  M.st.push(setupPen(M,0));return M;
+}
+function setupPen(M,k){
+  const m=M.m,p=m.pens[k],o=Object.assign({},m.o,{inv:false,edge:p.edge?m.o.edge:0});
+  return setupScr({w:m.w,h:m.h,B:p.B,E:p.E||new Float32Array(m.w*m.h),o,seed:k===0?m.seed:null});
+}
+function stepMulti(M){
+  const s=M.st[M.cur];stepScr(s);M.it++;
+  if(s.done){if(M.cur<M.m.pens.length-1){M.cur++;M.st.push(setupPen(M,M.cur))}else{M.done=true;M.full=s.full}}
+}
+function postMulti(){
+  let n=0;for(const s of S.st)n+=s.X.length;
+  const a=new Float32Array(2*n),offs=[];let q=0,len=0,cov=0;
+  for(const s of S.st){offs.push(q);for(let i=0;i<s.X.length;i++){a[2*q]=s.X[i];a[2*q+1]=s.Y[i];q++}len+=s.len}
+  offs.push(q);
+  for(let k=0;k<S.m.pens.length;k++)cov+=S.st[k]?covScr(S.st[k]):0;
+  self.postMessage({type:'frame',pts:a,n,offs,lens:S.st.map(s=>s.len),it:S.it,done:S.done,full:S.full,scr:true,multi:true,cur:S.cur,cov:cov/S.m.pens.length,len},[a.buffer]);
+}
 </script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const PAD=8;
-const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','dens','steer','noise','maxLen'];
-const sel=['mode','euler','bg','lstyle'], chk=['inv','bridge','closed','colors','curves','ghost','linv'];
+const ids=['npen','res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','dens','steer','noise','maxLen'];
+const sel=['mode','euler','bg','lstyle','cpreset'], chk=['inv','bridge','closed','colors','curves','ghost','linv','multi'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
 const bgc=$('bgc'), bctx=bgc.getContext('2d'), out=$('out'), stage=$('stage');
@@ -1036,7 +1088,7 @@ const curSVG=()=>loopMode?makeLoopSVG():svgText;
 const isDark=()=>loopMode?$('linv').checked:$('inv').checked;
 function darkBg(){return isDark()?' style="background:#141517"':''}
 function penCol(){return isDark()?'#ffffff':'#000000'}
-function updDark(){$('wrap').classList.toggle('dark',isDark());if(loopMode)drawLoop();else if(lastRes)render(lastRes,P())}
+function updDark(){const pc=loopMode&&isCol();$('wrap').style.background=pc?$('paper').value:'';$('wrap').classList.toggle('dark',!pc&&isDark());if(loopMode)drawLoop();else if(lastRes)render(lastRes,P())}
 $('save').addEventListener('click',async()=>{
   const svgText=curSVG();if(!svgText)return;const fn=srcName+(loopMode?'-schleifen.svg':'-singleline.svg');
   if(dl){try{await dl.save({filename:fn,data:svgText});status('Gespeichert: '+fn)}catch(e){status(e?.code==='declined'?'Speichern abgebrochen.':'Speichern hier nicht möglich – nutze „SVG kopieren“.')}return}
@@ -1064,9 +1116,44 @@ const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','m
 function LO(){const o=P();return{style:o.lstyle,dmin:Math.min(o.dmin,o.dmax-.1),dmax:o.dmax,gamma:o.gamma,edge:o.edge,white:o.white,inv:o.linv,smooth:o.lsmooth,grow:o.grow,maxIt:o.maxIt,maxPts:o.maxPts,tight:.85,loose:.85,
   thread:o.thread,loop:o.loop,loopMax:o.loopMax,sched:o.sched,pen:1,look:.5,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
 const isScr=()=>$('lstyle').value==='scribble';
+const isCol=()=>isScr()&&$('multi').checked;
+const PRESETS={cmyk:['#ffffff','#00a0e0','#e0007a','#ffd800','#111111'],rgbk:['#ffffff','#e02020','#20a040','#2050d0','#111111'],
+  rgbw:['#111111','#ff3030','#30d050','#3070ff','#ffffff'],cmy:['#ffffff','#00a0e0','#e0007a','#ffd800'],rgb:['#111111','#ff3030','#30d050','#3070ff']};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+function penList(){const n=+$('npen').value,a=[];for(let i=1;i<=n;i++)a.push($('pen'+i).value);return a}
+function showPens(){const n=+$('npen').value;for(let i=1;i<=6;i++)$('pen'+i).parentElement.hidden=i>n}
+/* Farbzerlegung: Anteil je Stift so, dass Papier + Σ Anteil·(Stift − Papier) der Bildfarbe am nächsten kommt (0…1, sparsam) */
+function colorMaps(){
+  const W0=src.naturalWidth||src.width,H0=src.naturalHeight||src.height,sc=520/Math.max(W0,H0);
+  const w=Math.max(16,Math.round(W0*sc)),h=Math.max(16,Math.round(H0*sc));
+  cv.width=w;cv.height=h;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(src,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data,pp=hex($('paper').value),pens=penList().map(hex),K=pens.length,A=pens.map(p=>p.map((v,c)=>v-pp[c]));
+  const G=A.map(a=>A.map(b=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2])),lam=.02,mu=.02;for(let k=0;k<K;k++)G[k][k]+=lam;
+  const C=pens.map(()=>new Float32Array(w*h)),c=new Float64Array(K),bb=new Float64Array(K),g=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){const t=[d[4*i]/255-pp[0],d[4*i+1]/255-pp[1],d[4*i+2]/255-pp[2]];g[i]=(.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2])/255;
+    for(let k=0;k<K;k++){bb[k]=A[k][0]*t[0]+A[k][1]*t[1]+A[k][2]*t[2];c[k]=0}
+    for(let it=0;it<10;it++)for(let k=0;k<K;k++){let r=bb[k]-mu;for(let j=0;j<K;j++)if(j!==k)r-=G[k][j]*c[j];c[k]=Math.min(1,Math.max(0,r/G[k][k]))}
+    for(let k=0;k<K;k++)C[k][i]=c[k]}
+  let key=0,best=-1;A.forEach((a,k)=>{const m=Math.hypot(...a);if(m>best){best=m;key=k}});
+  const bl=boxBlur(boxBlur(g,w,h,1),w,h,1),E=new Float32Array(w*h);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
+    const gx=bl[i+1-w]+2*bl[i+1]+bl[i+1+w]-bl[i-1-w]-2*bl[i-1]-bl[i-1+w],gy=bl[i+w-1]+2*bl[i+w]+bl[i+w+1]-bl[i-w-1]-2*bl[i-w]-bl[i-w+1];E[i]=Math.min(1,Math.max(0,(Math.hypot(gx,gy)-.08)/.4))}
+  const pensOut=C.map((m,k)=>{const b=boxBlur(m,w,h,1);for(let i=0;i<w*h;i++)b[i]=1-b[i];return{B:b,E:k===key?boxBlur(E,w,h,1):null,edge:k===key}});
+  return{w,h,pens:pensOut,cols:penList(),paper:$('paper').value};
+}
+function onColor(e){
+  if(e&&e.target.id==='cpreset'){const p=PRESETS[e.target.value];if(p){$('paper').value=p[0];for(let i=1;i<p.length;i++)$('pen'+i).value=p[i];$('npen').value=p.length-1;showOut()}}
+  else if(e&&/^pen\d|^paper/.test(e.target.id))$('cpreset').value='custom';
+  showPens();document.body.classList.toggle('col',$('multi').checked);updDark();
+  if(loopMode&&!userImg){const want=isCol()?'farben':'kugel';if(srcName!==want){want==='farben'?sampleColor():sampleLoop();return}}
+  if(loopMode&&isScr()){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),250)}
+}
+['multi','cpreset'].forEach(i=>$(i).addEventListener('change',onColor));
+['npen','paper','pen1','pen2','pen3','pen4','pen5','pen6'].forEach(i=>$(i).addEventListener('input',onColor));
 function onParam(i){
+  if(i==='npen')return;
   if(loopMode){
-    if(i==='lstyle'){document.body.classList.toggle('scr',isScr());clearTimeout(timer);timer=setTimeout(()=>startLoops(null),150);return}
+    if(i==='lstyle'){document.body.classList.toggle('scr',isScr());updDark();if(!userImg){const want=isCol()?'farben':'kugel';if(srcName!==want){want==='farben'?sampleColor():sampleLoop();return}}clearTimeout(timer);timer=setTimeout(()=>startLoops(null),150);return}
     if(isScr()&&(loopKeys.includes(i)||i==='thread')){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),200);return}
     if(loopKeys.includes(i)){if(worker&&LS){worker.postMessage({type:'params',o:LO()});lpaused=false;$('pause').textContent='Pause'}}
     else if(i==='width'){clearTimeout(timer);timer=setTimeout(()=>startLoops(lseed),300)}
@@ -1108,11 +1195,12 @@ $('lplay').addEventListener('click',()=>{
 });
 function startLoops(seed){
   if(!src)return;stopLPlay();
-  const o=P(),{w,h,B,E}=grayMaps(),W=o.width,H=W*h/w;
-  LS={w,h,W,H};lseed=seed||null;LP=null;
+  const o=P(),col=isCol(),cm=col?colorMaps():grayMaps(),{w,h}=cm,W=o.width,H=W*h/w;
+  LS={w,h,W,H,cols:col?cm.cols:null,paper:col?cm.paper:null};lseed=seed||null;LP=null;
   stage.style.aspectRatio=`${w}/${h}`;drawLoopBg();lctx.clearRect(0,0,loopc.width,loopc.height);
   const lo=LO();lo.W=W;lo.H=H;
-  getWorker().postMessage({type:'init',w,h,B,E,o:lo,seed:lseed},[B.buffer,E.buffer]);
+  if(col)getWorker().postMessage({type:'init',w,h,o:lo,seed:lseed,pens:cm.pens},cm.pens.flatMap(p=>p.E?[p.B.buffer,p.E.buffer]:[p.B.buffer]));
+  else getWorker().postMessage({type:'init',w,h,B:cm.B,E:cm.E,o:lo,seed:lseed},[cm.B.buffer,cm.E.buffer]);
   lpaused=false;$('pause').textContent='Pause';status('Wächst …');
 }
 function drawLoopBg(){
@@ -1126,7 +1214,10 @@ function drawLoop(limit){
   lctx.clearRect(0,0,cw,ch);
   const k=cw/LS.W,a=LP.pts,n=limit?Math.min(limit,LP.n):LP.n;
   lctx.lineWidth=Math.max(.7*dpr,P().thread*k);lctx.strokeStyle=getComputedStyle(stage).color;lctx.lineJoin='round';
-  lctx.lineCap='round';lctx.beginPath();lctx.moveTo(a[0]*k,a[1]*k);for(let i=1;i<n;i++)lctx.lineTo(a[2*i]*k,a[2*i+1]*k);if(!LP.scr)lctx.closePath();lctx.stroke();
+  lctx.lineCap='round';
+  const seg=(i0,i1)=>{if(i1-i0<2)return;lctx.beginPath();lctx.moveTo(a[2*i0]*k,a[2*i0+1]*k);for(let i=i0+1;i<i1;i++)lctx.lineTo(a[2*i]*k,a[2*i+1]*k);if(!LP.scr)lctx.closePath();lctx.stroke()};
+  if(LP.multi&&LS.cols){for(let c=0;c<LS.cols.length&&LP.offs[c]<n;c++){lctx.strokeStyle=LS.cols[c];seg(LP.offs[c],Math.min(LP.offs[c+1]??n,n))}}
+  else seg(0,n);
   if(limit){lctx.fillStyle='#ff4f00';lctx.beginPath();lctx.arc(a[2*n-2]*k,a[2*n-1]*k,Math.max(4*dpr,P().thread*k*1.5),0,7);lctx.fill()}
   if(lseed){lctx.fillStyle='#ff4f00';lctx.beginPath();lctx.arc(lseed[0]*k,lseed[1]*k,4*dpr,0,7);lctx.fill()}
 }
@@ -1136,13 +1227,18 @@ function loopStats(){
   const st=[[LP.n.toLocaleString('de-DE'),'Punkte'],[(L/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' m','Linienlänge'],
     LP.scr?[Math.round(LP.cov*100)+' %','Tinte verteilt']:[LP.it.toLocaleString('de-DE'),'Durchgänge'],[Math.round(L/sl).toLocaleString('de-DE'),'Stiche bei '+String(sl).replace('.',',')+' mm'],
     [f2(LS.W)+'×'+f2(LS.H),'mm'],[0,'Absetzer']];
+  if(LP.multi&&LS.cols)LS.cols.forEach((c,i)=>st.splice(2+i,0,[((LP.lens[i]||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+' m',`<i class="sw" style="background:${/^#[0-9a-f]{6}$/i.test(c)?c:'#000'}"></i>Stift ${i+1}`]));
   $('stats').innerHTML=st.map(s=>`<div><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
   if(LP.done){status(LP.full?(LP.scr?'Fertig – Höchstlänge erreicht':'Fertig – Höchstzahl Punkte erreicht'):'Fertig');$('pause').textContent='Weiter'}
-  else if(!lpaused)status(LP.scr?'Zeichnet … '+Math.round(LP.cov*100)+' %':'Wächst … Durchgang '+LP.it.toLocaleString('de-DE'));
+  else if(!lpaused)status(LP.scr?'Zeichnet'+(LP.multi?' Stift '+(LP.cur+1):'')+' … '+Math.round(LP.cov*100)+' %':'Wächst … Durchgang '+LP.it.toLocaleString('de-DE'));
 }
 function makeLoopSVG(){
   if(!LP||!LS)return'';
   const o=P(),a=LP.pts,n=LP.n;let p=[];for(let i=0;i<n;i++)p.push([a[2*i],a[2*i+1]]);
+  if(LP.multi&&LS.cols){let body='';
+    LS.cols.forEach((c,k)=>{const q=p.slice(LP.offs[k],LP.offs[k+1]);if(q.length<2)return;const r=o.stitch>0?resample(q,o.stitch):rdp(q,.02);
+      body+=`<g inkscape:groupmode="layer" inkscape:label="${k+1} Stift ${c}" id="stift${k+1}">\n<path d="M${r.map(z=>f2(z[0])+','+f2(z[1])).join('L')}" fill="none" stroke="${c}" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</g>\n`});
+    return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}" style="background:${LS.paper}">\n${body}</svg>\n`}
   if(LP.scr){p=o.stitch>0?resample(p,o.stitch):rdp(p,.02);
     const d='M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L');
     return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}"${darkBg()}>\n<path d="${d}" fill="none" stroke="${penCol()}" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`}
@@ -1159,11 +1255,20 @@ function sampleLoop(){
   src=c;srcName='kugel';$('sample').textContent='Beispielbild (Kugel). Lade ein eigenes Graustufenbild hoch, etwa ein Porträt.';
   startLoops();
 }
+function sampleColor(){
+  const c=document.createElement('canvas'),w=600,h=450;c.width=w;c.height=h;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#bfe3ff');g.addColorStop(.62,'#fff6e0');g.addColorStop(.64,'#9bc46a');g.addColorStop(1,'#3f6b2a');x.fillStyle=g;x.fillRect(0,0,w,h);
+  g=x.createRadialGradient(480,90,5,480,90,60);g.addColorStop(0,'#fff7b0');g.addColorStop(.6,'#ffd21f');g.addColorStop(1,'rgba(255,190,0,0)');x.fillStyle=g;x.beginPath();x.arc(480,90,60,0,7);x.fill();
+  const ball=(cx,cy,r,c0,c1)=>{const q=x.createRadialGradient(cx-r*.35,cy-r*.4,r*.05,cx,cy,r);q.addColorStop(0,'#ffffff');q.addColorStop(.25,c0);q.addColorStop(1,c1);x.fillStyle=q;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
+  ball(190,250,105,'#ff4a3d','#5a0b06');ball(330,300,85,'#3d7bff','#0a1a55');ball(250,350,55,'#ffd23d','#6b4a00');
+  src=c;srcName='farben';$('sample').textContent='Farbiges Beispielbild. Lade ein eigenes Foto hoch.';
+  startLoops();
+}
 function setMode(loop){
   if(loop===loopMode)return;loopMode=loop;document.body.classList.toggle('loops',loop);
   $('tabLine').setAttribute('aria-selected',String(!loop));$('tabLoop').setAttribute('aria-selected',String(loop));
   if($('bg').value!=='orig'&&$('bg').value!=='none')$('bg').value='orig';
-  if(loop){document.body.classList.toggle('scr',isScr());stopPlay();clearTimeout(timer);if(userImg)startLoops();else sampleLoop()}
+  if(loop){document.body.classList.toggle('scr',isScr());document.body.classList.toggle('col',$('multi').checked);stopPlay();clearTimeout(timer);if(userImg)startLoops();else if(isCol())sampleColor();else sampleLoop()}
   else{if(worker)worker.postMessage({type:'pause'});lpaused=true;if(userImg)schedule();else sample()}
 }
 $('tabLine').addEventListener('click',()=>{setMode(false);updDark()});$('tabLoop').addEventListener('click',()=>{setMode(true);updDark()});
@@ -1174,7 +1279,7 @@ $('restart').addEventListener('click',()=>startLoops(null));
 loopc.addEventListener('pointerdown',e=>{if(!LS)return;const r=loopc.getBoundingClientRect();startLoops([(e.clientX-r.left)/r.width*LS.W,(e.clientY-r.top)/r.height*LS.H])});
 const lro=new ResizeObserver(()=>{if(loopMode&&!lplay)drawLoop()});lro.observe(stage);
 
-showOut();sample();
+showOut();showPens();sample();
 }
 </script>
 </body>
