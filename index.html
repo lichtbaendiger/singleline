@@ -86,12 +86,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 m
 #sample{font-size:13px;color:var(--mute);margin:8px 2px 0}
 #loopc{cursor:crosshair}
 #stage{color:var(--ink)}
+.stagewrap.dark{background:#141517;--ink:#f2f2f2}
+.stagewrap.dark #bgc{filter:none}
 #fitbox{margin-top:10px;font-size:13px;color:var(--mute)}
 #spark{display:block;width:100%;height:36px;margin-top:4px;border-bottom:1px solid var(--line)}
 </style>
 <main>
 <section class="view" aria-label="Vorschau">
-  <div class="stagewrap">
+  <div class="stagewrap" id="wrap">
     <div id="stage">
       <canvas id="bgc"></canvas>
       <svg id="out" class="m-line" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -239,7 +241,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div class="row"><label for="white">Helle Flächen frei lassen ab</label><output for="white"></output>
       <input id="white" type="range" min="0.5" max="1" step="0.01" value="1">
       <small>Helligkeit 0,5–0,99: hellere Flächen bleiben leer. 1 = aus.</small></div>
-    <label class="check"><input id="linv" type="checkbox">Invertieren (für helle Linien auf dunklem Stoff)</label>
+    <label class="check"><input id="linv" type="checkbox">Invertieren (heller Stift auf dunklem Grund)</label>
     <div class="row s-grow"><label for="grow">Wachstum</label><output for="grow"></output>
       <input id="grow" type="range" min="0.01" max="0.15" step="0.005" value="0.05"></div>
     <div class="row s-grow"><label for="lsmooth">Ruhe der Linie</label><output for="lsmooth"></output>
@@ -924,7 +926,7 @@ function render(r,o){
       s+='C'+f2(b[0]+(c[0]-a[0])/6)+','+f2(b[1]+(c[1]-a[1])/6)+' '+f2(c[0]-(d[0]-b[0])/6)+','+f2(c[1]-(d[1]-b[1])/6)+' '+f2(c[0])+','+f2(c[1])}return s};
   const d=lines.map(p=>curve?bez(p):'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
   const sw=Math.max(.3,Wmm/300);
-  svgText=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(Wmm)}mm" height="${f2(Hmm)}mm" viewBox="0 0 ${f2(Wmm)} ${f2(Hmm)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(sw)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
+  svgText=`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(Wmm)}mm" height="${f2(Hmm)}mm" viewBox="0 0 ${f2(Wmm)} ${f2(Hmm)}"${darkBg()}>\n<path d="${d}" fill="none" stroke="${penCol()}" stroke-width="${f2(sw)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
   stage.style.aspectRatio=`${r.w}/${r.h}`;
   out.setAttribute('viewBox',`0 0 ${f2(Wmm)} ${f2(Hmm)}`);
   const pd=a=>a.map(p=>'M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')).join('');
@@ -1014,7 +1016,8 @@ function sample(){
 ids.forEach(i=>$(i).addEventListener('input',()=>{showOut();onParam(i)}));
 ['mode','euler'].forEach(i=>$(i).addEventListener('change',schedule));
 ['inv','bridge','closed'].forEach(i=>$(i).addEventListener('change',schedule));
-$('linv').addEventListener('change',()=>onParam('linv'));
+$('linv').addEventListener('change',()=>{updDark();onParam('linv')});
+$('inv').addEventListener('change',updDark);
 $('lstyle').addEventListener('change',()=>onParam('lstyle'));
 $('colors').addEventListener('change',rerenderOnly);$('curves').addEventListener('change',rerenderOnly);$('ghost').addEventListener('change',rerenderOnly);
 $('bg').addEventListener('change',()=>loopMode?drawLoopBg():drawBg());
@@ -1029,6 +1032,11 @@ view.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
 let dl=null;
 try{window.claude?.use?.('downloads').then(n=>dl=n).catch(()=>{})}catch(e){}
 const curSVG=()=>loopMode?makeLoopSVG():svgText;
+/* Invertiert: heller Stift auf dunklem Grund – in der Vorschau und als Anzeige-Hintergrund der SVG */
+const isDark=()=>loopMode?$('linv').checked:$('inv').checked;
+function darkBg(){return isDark()?' style="background:#141517"':''}
+function penCol(){return isDark()?'#ffffff':'#000000'}
+function updDark(){$('wrap').classList.toggle('dark',isDark());if(loopMode)drawLoop();else if(lastRes)render(lastRes,P())}
 $('save').addEventListener('click',async()=>{
   const svgText=curSVG();if(!svgText)return;const fn=srcName+(loopMode?'-schleifen.svg':'-singleline.svg');
   if(dl){try{await dl.save({filename:fn,data:svgText});status('Gespeichert: '+fn)}catch(e){status(e?.code==='declined'?'Speichern abgebrochen.':'Speichern hier nicht möglich – nutze „SVG kopieren“.')}return}
@@ -1137,11 +1145,11 @@ function makeLoopSVG(){
   const o=P(),a=LP.pts,n=LP.n;let p=[];for(let i=0;i<n;i++)p.push([a[2*i],a[2*i+1]]);
   if(LP.scr){p=o.stitch>0?resample(p,o.stitch):rdp(p,.02);
     const d='M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L');
-    return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`}
+    return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}"${darkBg()}>\n<path d="${d}" fill="none" stroke="${penCol()}" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`}
   for(let k=0;k<2;k++){const q=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length];q.push([.75*A[0]+.25*B[0],.75*A[1]+.25*B[1]],[.25*A[0]+.75*B[0],.25*A[1]+.75*B[1]])}p=q}
   if(o.stitch>0)p=resample(p.concat([p[0]]),o.stitch);
   const d='M'+p.map(q=>f2(q[0])+','+f2(q[1])).join('L')+'Z';
-  return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}">\n<path d="${d}" fill="none" stroke="#000" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
+  return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(LS.W)}mm" height="${f2(LS.H)}mm" viewBox="0 0 ${f2(LS.W)} ${f2(LS.H)}"${darkBg()}>\n<path d="${d}" fill="none" stroke="${penCol()}" stroke-width="${f2(o.thread)}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n`;
 }
 function sampleLoop(){
   const c=document.createElement('canvas'),w=600,h=450;c.width=w;c.height=h;const x=c.getContext('2d');
@@ -1158,7 +1166,7 @@ function setMode(loop){
   if(loop){document.body.classList.toggle('scr',isScr());stopPlay();clearTimeout(timer);if(userImg)startLoops();else sampleLoop()}
   else{if(worker)worker.postMessage({type:'pause'});lpaused=true;if(userImg)schedule();else sample()}
 }
-$('tabLine').addEventListener('click',()=>setMode(false));$('tabLoop').addEventListener('click',()=>setMode(true));
+$('tabLine').addEventListener('click',()=>{setMode(false);updDark()});$('tabLoop').addEventListener('click',()=>{setMode(true);updDark()});
 $('pause').addEventListener('click',()=>{if(!worker||!LS)return;
   if(lpaused||(LP&&LP.done)){worker.postMessage({type:'resume'});lpaused=false;$('pause').textContent='Pause';status('Wächst …')}
   else{worker.postMessage({type:'pause'});lpaused=true;$('pause').textContent='Weiter';status('Angehalten')}});

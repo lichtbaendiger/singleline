@@ -52,7 +52,7 @@ Funktioniert wie ein Fadenbild (String Art), nur mit geschwungenen Schleifen sta
 
 ## Parameter (Schleifen)
 
-Gemeinsam: Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Faden- oder Stiftbreite.
+Gemeinsam: Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Faden- oder Stiftbreite. Mit „Invertieren“ zeigt die Vorschau einen hellen Stift auf dunklem Grund; die SVG bekommt dann einen weißen Strich und einen dunklen Anzeige-Hintergrund (CSS, wird von Plotter- und Lasersoftware ignoriert).
 
 - *kreuzungsfrei:* Abstand im Dunkeln / im Hellen (mm), Wachstum, Ruhe der Linie, Durchgänge, Höchstzahl Punkte – die Regler wirken live auf die wachsende Linie.
 - *überschneidend:* kleinste und größte Schleife, von groß nach klein, Tintenmenge, Treffsicherheit (Zahl der Kandidaten), Zufall bei der Auswahl, Höchstlänge – jede Änderung zeichnet sofort neu. „Entstehung abspielen“ zeigt, in welcher Reihenfolge der Plotter zeichnet.
