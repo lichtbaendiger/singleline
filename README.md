@@ -36,7 +36,7 @@ Differential Growth in einem Web Worker, alle Maße in Millimetern:
 Ein simulierter Stift, ebenfalls im Web Worker:
 
 1. **Tintenbedarf** – auf einem 1-mm-Raster wird aus Grauwert (mit Gamma), Konturen und „Tintenmenge“ berechnet, wie viel Linie (in mm) jede Zelle braucht; die Stiftbreite bestimmt, wie viel Linie volle Deckung bedeutet.
-2. **Schleifen** – der Stift kreist um einen Mittelpunkt (Trochoide), der sich langsam vorwärts bewegt. Größe und Vorschub der Schleifen schwanken sanft (überlagerte Sinusschwingungen mit Zufallsphasen), im Dunkeln werden die Schleifen kleiner.
+2. **Schleifen** – der Stift kreist um einen Mittelpunkt (Trochoide), der sich langsam vorwärts bewegt. Nach jeder Umdrehung wird die nächste Schleifengröße log-gleichverteilt zwischen „kleinste“ und „größte Schleife“ gewählt; mit „Von groß nach klein“ verschiebt sich dieser Bereich mit dem Fortschritt (Anteil der schon verteilten Tinte) von weiten Schwüngen zu feinen Kringeln. Zusätzlich schwanken Größe und Vorschub sanft (überlagerte Sinusschwingungen mit Zufallsphasen), im Dunkeln werden die Schleifen kleiner, und am Blattrand schrumpfen sie, statt anzustoßen.
 3. **Lenkung** – fünf Fühler vor dem Mittelpunkt messen den verbleibenden Tintenmangel; der Stift dreht begrenzt in Richtung des größten Mangels, mit etwas Zufall. Ist in der Nähe nichts mehr zu tun, fährt er mit kleinen, gestreckten Schleifen zur nächsten Zelle mit Bedarf.
 4. **Ende** – wenn keine Zelle mehr deutlich Tinte braucht oder die Höchstlänge erreicht ist. Ausgabe als ein offener Pfad.
 
@@ -55,7 +55,7 @@ Ein simulierter Stift, ebenfalls im Web Worker:
 Gemeinsam: Kontrast (Gamma), Konturen betonen, helle Flächen frei lassen, Invertieren, Faden- oder Stiftbreite.
 
 - *kreuzungsfrei:* Abstand im Dunkeln / im Hellen (mm), Wachstum, Ruhe der Linie, Durchgänge, Höchstzahl Punkte – die Regler wirken live auf die wachsende Linie.
-- *überschneidend:* Schleifengröße, Vorschub je Schleife, Lebendigkeit, Tintenmenge, Lenkung zu dunklen Stellen, Unruhe, Höchstlänge – jede Änderung zeichnet sofort neu.
+- *überschneidend:* kleinste und größte Schleife, von groß nach klein, Vorschub je Schleife, Lebendigkeit, Tintenmenge, Lenkung zu dunklen Stellen, Unruhe, Höchstlänge – jede Änderung zeichnet sofort neu. „Entstehung abspielen“ zeigt, in welcher Reihenfolge der Plotter zeichnet.
 
 Die Vorschau markiert Rückwege orange und Brücken blau; „Stickweg abspielen“ zeigt die Reihenfolge der Nadel.
 

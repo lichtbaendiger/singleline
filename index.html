@@ -114,6 +114,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 m
     <button class="btn m-line" id="play" type="button">Stickweg abspielen</button>
     <button class="btn m-loop" id="pause" type="button">Pause</button>
     <button class="btn m-loop" id="restart" type="button">Neu starten</button>
+    <button class="btn m-loop s-scr" id="lplay" type="button">Entstehung abspielen</button>
     <span id="status" role="status"></span>
   </div>
 </section>
@@ -206,14 +207,20 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
         <option value="grow">Kreuzungsfrei wachsend – für Stickmaschine</option>
         <option value="scribble">Überschneidende Schleifen – für Stiftplotter und Laser</option>
       </select></div>
-    <div class="row s-scr"><label for="loop">Schleifengröße (mm)</label><output for="loop"></output>
-      <input id="loop" type="range" min="0.5" max="8" step="0.1" value="2.5"></div>
+    <div class="row s-scr"><label for="loop">Kleinste Schleife (Radius, mm)</label><output for="loop"></output>
+      <input id="loop" type="range" min="0.3" max="10" step="0.1" value="1.5"></div>
+    <div class="row s-scr"><label for="loopMax">Größte Schleife (Radius, mm)</label><output for="loopMax"></output>
+      <input id="loopMax" type="range" min="0.3" max="80" step="0.5" value="15">
+      <small>Gleich groß wie die kleinste = alle Schleifen ähnlich. Weit auseinander = riesige Schwünge über das Blatt neben feinen Kringeln.</small></div>
+    <div class="row s-scr"><label for="sched">Von groß nach klein</label><output for="sched"></output>
+      <input id="sched" type="range" min="0" max="1" step="0.05" value="0.7">
+      <small>0 = Größen zufällig gemischt. 1 = der Stift beginnt mit weiten Schwüngen kreuz und quer, die Schleifen werden immer kleiner, und das Bild verdichtet sich nach und nach.</small></div>
     <div class="row s-scr"><label for="adv">Vorschub je Schleife</label><output for="adv"></output>
       <input id="adv" type="range" min="0.1" max="2" step="0.05" value="0.6">
       <small>Klein = Schleifen liegen dicht übereinander, groß = gestreckte Wellen.</small></div>
     <div class="row s-scr"><label for="vary">Lebendigkeit</label><output for="vary"></output>
-      <input id="vary" type="range" min="0" max="1" step="0.05" value="0.6">
-      <small>Wie stark Größe und Vorschub der Schleifen schwanken.</small></div>
+      <input id="vary" type="range" min="0" max="1" step="0.05" value="0.4">
+      <small>Wie stark Größe und Vorschub innerhalb einer Schleife sanft schwanken.</small></div>
     <div class="row s-scr"><label for="dens">Tintenmenge</label><output for="dens"></output>
       <input id="dens" type="range" min="0.1" max="1.5" step="0.05" value="0.5">
       <small>1 = Schwarz wird mit Stiftbreite voll gedeckt.</small></div>
@@ -291,7 +298,7 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
     <div><b>Helligkeit</b><p>Der Sollabstand hängt vom Grauwert ab: dunkel eng, hell weit. Wo es zu eng wird, zieht sich die Linie wieder zurück.</p></div>
     <div><b>Konturen</b><p>An scharfen Kanten im Motiv wird der Sollabstand kleiner. Die Linie verdichtet sich dort, und Umrisse treten hervor.</p></div>
   </div>
-  <p class="tip">Stil „kreuzungsfrei“: eine einzige geschlossene Linie ohne Kreuzungen, gut für die Stickmaschine. Stil „überschneidend“: ein simulierter Stift zieht Schreibschrift-Schleifen, deren Größe und Vorschub sanft schwanken, und steuert immer zur Stelle mit dem größten Tintenmangel; Kanten erhöhen den Bedarf. Dunkle Bereiche bekommen viele überlagerte Schleifen, das gibt mehr Kontrast – ideal für Stiftplotter und Laser. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
+  <p class="tip">Stil „kreuzungsfrei“: eine einzige geschlossene Linie ohne Kreuzungen, gut für die Stickmaschine. Stil „überschneidend“: ein simulierter Stift zieht Schreibschrift-Schleifen, deren Größe zwischen klein und groß wechselt – auf Wunsch erst weite Schwünge über das ganze Blatt, dann immer feinere –, und steuert immer zur Stelle mit dem größten Tintenmangel; Kanten erhöhen den Bedarf. Dunkle Bereiche bekommen viele überlagerte Schleifen, das gibt mehr Kontrast – ideal für Stiftplotter und Laser. Aus der Nähe sieht man nur Schleifen, aus der Ferne das Bild.</p>
 </section>
 <section class="how m-line">
   <h2>So entsteht die eine Linie</h2>
@@ -454,7 +461,7 @@ function setupScr(m){
     const i=gy*gw+gx;s.tgt[i]=t*s.per*o.dens;tot+=s.tgt[i];if(s.tgt[i]>bv){bv=s.tgt[i];bi=i}}
   s.tot=tot||1;
   const sx=m.seed?m.seed[0]:(bi%gw+.5)*c,sy=m.seed?m.seed[1]:(Math.floor(bi/gw)+.5)*c;
-  s.ph=[0,0,0,0,0,0].map(()=>Math.random()*6.283);s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.phi=0;s.rr=o.loop;s.dir=1;s.travel=false;s.seek=null;
+  s.ph=[0,0,0,0,0,0].map(()=>Math.random()*6.283);s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.phi=0;s.rmin=o.loop;s.rmax=Math.min(Math.max(o.loopMax||o.loop,o.loop),.45*Math.min(o.W,o.H));s.prog=0;s.rt=pickR(s);s.rr=s.rt;s.rev=0;s.dir=1;s.travel=false;s.seek=null;
   s.X=[sx+s.rr];s.Y=[sy];
   return s;
 }
@@ -483,15 +490,22 @@ function seekScr(s){
   return null;
 }
 function covScr(s){let m=0;for(let i=0;i<s.tgt.length;i++)m+=Math.max(0,s.tgt[i]-s.dep[i]);return 1-m/s.tot}
+/* Zielgröße der nächsten Schleife: zufällig (log-gleichverteilt) zwischen klein und groß,
+   mit „Verlauf“ zunehmend von groß nach klein, je mehr Tinte schon verteilt ist */
+function pickR(s){
+  const a=Math.log(s.rmin),b=Math.log(s.rmax),sc=s.o.sched||0;
+  const lo=a+(b-a)*(1-s.prog)*sc,hi=b-(b-a)*Math.pow(s.prog,.6)*sc;
+  return Math.exp(Math.min(lo,hi)+(Math.max(lo,hi)-Math.min(lo,hi))*Math.random());
+}
 function stepScr(s){
-  const o=s.o,r=o.loop,ds=Math.min(.2,r*.12);
+  const o=s.o,r=s.rr,ds=Math.min(.2,s.rmin*.12);
   for(let n=0;n<400&&!s.done;n++){
     if(s.st%3===0){
-      const L=r*2.2;let bx=0,by=0,best=-9;
+      const L=Math.max(s.rr,s.rmin)*2.2;let bx=0,by=0,best=-9;
       for(const a of[-1,-.5,0,.5,1]){const an=s.psi+a,d=defScr(s,s.cx+Math.cos(an)*L,s.cy+Math.sin(an)*L);if(d>best)best=d;const g=Math.max(0,d);bx+=Math.cos(an)*g*g;by+=Math.sin(an)*g*g}
       let tg;
       if(best<.08){if(!s.seek||s.st%90===0)s.seek=seekScr(s);if(!s.seek){s.done=true;break}
-        tg=Math.atan2(s.seek.y-s.cy,s.seek.x-s.cx);s.travel=true;if(Math.hypot(s.seek.x-s.cx,s.seek.y-s.cy)<r)s.seek=null}
+        tg=Math.atan2(s.seek.y-s.cy,s.seek.x-s.cx);s.travel=true;if(Math.hypot(s.seek.x-s.cx,s.seek.y-s.cy)<Math.max(s.rmin,1))s.seek=null}
       else{tg=Math.atan2(by,bx);s.travel=false;s.seek=null}
       let da=tg-s.psi;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
       const tr=.04+o.steer*.25;s.psi+=Math.max(-tr,Math.min(tr,da))+(Math.random()-.5)*o.noise*.5}
@@ -501,11 +515,13 @@ function stepScr(s){
     const m1=1+v*(.5*Math.sin(t*.09+P[0])+.3*Math.sin(t*.23+P[1])+.2*Math.sin(t*.61+P[2]));
     const m2=1+v*(.5*Math.sin(t*.07+P[3])+.3*Math.sin(t*.19+P[4])+.2*Math.sin(t*.53+P[5]));
     const Tl=Math.min(1,s.tgt[Math.min(s.gh-1,Math.max(0,Math.floor(s.cy/s.c)))*s.gw+Math.min(s.gw-1,Math.max(0,Math.floor(s.cx/s.c)))]/s.per/Math.max(.05,o.dens));
-    const rt=s.travel?r*.3:r*Math.max(.2,m1)*(1-.45*Tl);s.rr+=(rt-s.rr)*.02;
-    const dphi=ds/Math.max(.05,s.rr);s.phi+=dphi*s.dir;
+    if(s.st%500===0)s.prog=Math.min(1,covScr(s)/.9);
+    const room=Math.max(.05,Math.min(s.cx,s.W-s.cx,s.cy,s.H-s.cy));
+    const rt=Math.min(room,s.travel?s.rmin*.5:Math.min(s.rmax,s.rt*Math.max(.2,m1)*(1-.45*Tl)));s.rr+=(rt-s.rr)*.02;if(s.rr>room)s.rr=room;
+    const dphi=ds/Math.max(.05,s.rr);s.phi+=dphi*s.dir;s.rev+=dphi;if(s.rev>=2*Math.PI){s.rev-=2*Math.PI;s.rt=pickR(s)}
     const adv=(s.travel?3:o.adv*Math.max(.2,m2))*s.rr*dphi/(2*Math.PI);
     s.cx+=Math.cos(s.psi)*adv;s.cy+=Math.sin(s.psi)*adv;
-    const m=s.rr;if(s.cx<m||s.cx>s.W-m){s.psi=Math.PI-s.psi;s.cx=Math.min(s.W-m,Math.max(m,s.cx))}
+    const m=Math.min(s.rmin,.2*Math.min(s.W,s.H));if(s.cx<m||s.cx>s.W-m){s.psi=Math.PI-s.psi;s.cx=Math.min(s.W-m,Math.max(m,s.cx))}
     if(s.cy<m||s.cy>s.H-m){s.psi=-s.psi;s.cy=Math.min(s.H-m,Math.max(m,s.cy))}
     if(o.noise>0&&Math.random()<.0004*o.noise)s.dir=-s.dir;
     const px=s.cx+s.rr*Math.cos(s.phi),py=s.cy+s.rr*Math.sin(s.phi),q=s.X.length-1,lx=s.X[q],ly=s.Y[q],l=Math.hypot(px-lx,py-ly);
@@ -518,7 +534,7 @@ function stepScr(s){
 {
 const $=id=>document.getElementById(id);
 const PAD=8;
-const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','adv','vary','dens','steer','noise','maxLen'];
+const ids=['res','blur','thr','close','minArea','spur','junction','rdp','smooth','iter','pull','stiff','width','stitch','dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','thread','loop','loopMax','sched','adv','vary','dens','steer','noise','maxLen'];
 const sel=['mode','euler','bg','lstyle'], chk=['inv','bridge','closed','colors','curves','ghost','linv'];
 let src=null, srcName='bild', lastGray=null, lastRes=null, svgText='', timer=0, playing=0;
 const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
@@ -1038,9 +1054,9 @@ $('play').addEventListener('click',()=>{
 /* ---------- Graustufen-Schleifen ---------- */
 let loopMode=false,userImg=false,worker=null,LP=null,LS=null,lpaused=false,lseed=null,drawQ=0;
 const loopc=$('loopc'),lctx=loopc.getContext('2d');
-const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv','loop','adv','vary','dens','steer','noise','maxLen','lstyle'];
+const loopKeys=['dmin','dmax','gamma','edge','white','grow','lsmooth','maxIt','maxPts','linv','loop','loopMax','sched','adv','vary','dens','steer','noise','maxLen','lstyle'];
 function LO(){const o=P();return{style:o.lstyle,dmin:Math.min(o.dmin,o.dmax-.1),dmax:o.dmax,gamma:o.gamma,edge:o.edge,white:o.white,inv:o.linv,smooth:o.lsmooth,grow:o.grow,maxIt:o.maxIt,maxPts:o.maxPts,tight:.85,loose:.85,
-  thread:o.thread,loop:o.loop,adv:o.adv,vary:o.vary,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
+  thread:o.thread,loop:o.loop,loopMax:o.loopMax,sched:o.sched,adv:o.adv,vary:o.vary,dens:o.dens,steer:o.steer,noise:o.noise,maxLen:o.maxLen}}
 const isScr=()=>$('lstyle').value==='scribble';
 function onParam(i){
   if(loopMode){
@@ -1056,7 +1072,7 @@ function onParam(i){
 function getWorker(){
   if(!worker){
     worker=new Worker(URL.createObjectURL(new Blob([$('growsrc').textContent],{type:'text/javascript'})));
-    worker.onmessage=e=>{const m=e.data;if(m.type!=='frame')return;LP=m;if(!drawQ)drawQ=requestAnimationFrame(drawLoop);loopStats()};
+    worker.onmessage=e=>{const m=e.data;if(m.type!=='frame')return;LP=m;if(!drawQ&&!lplay)drawQ=requestAnimationFrame(()=>drawLoop());loopStats()};
     worker.onerror=e=>status('Fehler beim Rechnen: '+(e.message||''))}
   return worker;
 }
@@ -1074,8 +1090,18 @@ function grayMaps(){
   for(let i=0;i<w*h;i++)E[i]=Math.min(1,Math.max(0,(E[i]-.08)/.4));
   return{w,h,B,E:boxBlur(E,w,h,1)};
 }
+let lplay=0;
+function stopLPlay(){if(lplay)cancelAnimationFrame(lplay);lplay=0;$('lplay').textContent='Entstehung abspielen'}
+$('lplay').addEventListener('click',()=>{
+  if(lplay){stopLPlay();drawLoop();return}
+  if(!LP||!LP.n)return;
+  const n=LP.n,dur=Math.min(20000,Math.max(6000,n/6)),t0=performance.now();$('lplay').textContent='Stopp';
+  const f=t=>{const k=Math.min(1,(t-t0)/dur);drawLoop(Math.max(2,Math.floor(n*k)));
+    if(k<1)lplay=requestAnimationFrame(f);else{stopLPlay();drawLoop()}};
+  lplay=requestAnimationFrame(f);
+});
 function startLoops(seed){
-  if(!src)return;
+  if(!src)return;stopLPlay();
   const o=P(),{w,h,B,E}=grayMaps(),W=o.width,H=W*h/w;
   LS={w,h,W,H};lseed=seed||null;LP=null;
   stage.style.aspectRatio=`${w}/${h}`;drawLoopBg();lctx.clearRect(0,0,loopc.width,loopc.height);
@@ -1087,14 +1113,15 @@ function drawLoopBg(){
   if(!LS)return;bgc.width=LS.w;bgc.height=LS.h;bctx.clearRect(0,0,LS.w,LS.h);
   if(P().bg==='orig'&&src){bctx.drawImage(src,0,0,LS.w,LS.h);bgc.style.opacity='.18'}else bgc.style.opacity='0';
 }
-function drawLoop(){
+function drawLoop(limit){
   drawQ=0;if(!LP||!LS)return;
   const r=stage.getBoundingClientRect(),dpr=window.devicePixelRatio||1,cw=Math.max(1,Math.round(r.width*dpr)),ch=Math.max(1,Math.round(r.height*dpr));
   if(loopc.width!==cw||loopc.height!==ch){loopc.width=cw;loopc.height=ch}
   lctx.clearRect(0,0,cw,ch);
-  const k=cw/LS.W,a=LP.pts,n=LP.n;
+  const k=cw/LS.W,a=LP.pts,n=limit?Math.min(limit,LP.n):LP.n;
   lctx.lineWidth=Math.max(.7*dpr,P().thread*k);lctx.strokeStyle=getComputedStyle(stage).color;lctx.lineJoin='round';
   lctx.lineCap='round';lctx.beginPath();lctx.moveTo(a[0]*k,a[1]*k);for(let i=1;i<n;i++)lctx.lineTo(a[2*i]*k,a[2*i+1]*k);if(!LP.scr)lctx.closePath();lctx.stroke();
+  if(limit){lctx.fillStyle='#ff4f00';lctx.beginPath();lctx.arc(a[2*n-2]*k,a[2*n-1]*k,Math.max(4*dpr,P().thread*k*1.5),0,7);lctx.fill()}
   if(lseed){lctx.fillStyle='#ff4f00';lctx.beginPath();lctx.arc(lseed[0]*k,lseed[1]*k,4*dpr,0,7);lctx.fill()}
 }
 function loopLen(){if(LP.scr)return LP.len;let L=0;const a=LP.pts,n=LP.n;for(let i=0;i<n;i++){const j=i<n-1?i+1:0;L+=Math.hypot(a[2*j]-a[2*i],a[2*j+1]-a[2*i+1])}return L}
@@ -1139,7 +1166,7 @@ $('pause').addEventListener('click',()=>{if(!worker||!LS)return;
   else{worker.postMessage({type:'pause'});lpaused=true;$('pause').textContent='Weiter';status('Angehalten')}});
 $('restart').addEventListener('click',()=>startLoops(null));
 loopc.addEventListener('pointerdown',e=>{if(!LS)return;const r=loopc.getBoundingClientRect();startLoops([(e.clientX-r.left)/r.width*LS.W,(e.clientY-r.top)/r.height*LS.H])});
-const lro=new ResizeObserver(()=>{if(loopMode)drawLoop()});lro.observe(stage);
+const lro=new ResizeObserver(()=>{if(loopMode&&!lplay)drawLoop()});lro.observe(stage);
 
 showOut();sample();
 }
