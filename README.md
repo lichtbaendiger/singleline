@@ -37,7 +37,7 @@ Funktioniert wie ein Fadenbild (String Art), nur mit geschwungenen Schleifen sta
 
 1. **Tintenbedarf** – auf einem 1-mm-Raster wird aus Grauwert (mit Gamma), Konturen und „Tintenmenge“ berechnet, wie viel Linie (in mm) jede Zelle braucht; die Stiftbreite bestimmt, wie viel Linie volle Deckung bedeutet.
 2. **Kandidaten** – für jeden Zug werden viele zufällige Schwünge erzeugt: Kurven mit linear veränderlicher Krümmung (Euler-Spiralen), tangential an den letzten Zug. Radien log-gleichverteilt zwischen kleinster und größter Schleife; gleiche Krümmungsvorzeichen ergeben Schleifen, verschiedene S-Schwünge.
-3. **Auswahl** – bewertet wird der mittlere Tintenmangel entlang des Schwungs, abzüglich Überzeichnung, plus der weichgezeichnete Mangel am Endpunkt (damit der Stift nicht in einer Gegend hängen bleibt). Der beste wird gezeichnet, mit etwas Zufall.
+3. **Auswahl** – bewertet wird der mittlere Tintenmangel entlang des Schwungs, abzüglich Überzeichnung, plus der weichgezeichnete Mangel am Endpunkt (damit der Stift nicht in einer Gegend hängen bleibt). Schwünge, die wieder am Start oder an einem der letzten acht Ansatzpunkte enden, bekommen Abzug – sonst bündeln sich Schleifen verschiedener Größe zu „Kreisblüten“. Gezeichnet wird ein zufällig gewählter unter den guten Schwüngen (Softmax, „Zufall“ = Temperatur). Kanten wirken in diesem Stil breiter und schwächer, damit sich an harten Konturen keine Schleifen stauen.
 4. **Ende** – wenn kein Schwung mehr lohnt und auch keine Stelle mit deutlichem Mangel mehr erreichbar ist, oder bei der Höchstlänge. Den Grauton macht allein die Dichte der sich kreuzenden Linien. Ausgabe als ein offener Pfad.
 
 ### Mehrfarbig

@@ -252,7 +252,8 @@ select{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px s
       <input id="steer" type="range" min="0" max="1" step="0.05" value="0.6">
       <small>Wie viele zufällige Schwünge pro Zug ausprobiert werden. Höher = das Bild entsteht genauer, niedriger = freier.</small></div>
     <div class="row s-scr"><label for="noise">Zufall bei der Auswahl</label><output for="noise"></output>
-      <input id="noise" type="range" min="0" max="1" step="0.05" value="0.3"></div>
+      <input id="noise" type="range" min="0" max="1" step="0.05" value="0.5">
+      <small>0 = immer der beste Schwung (genauer, aber gleichförmiger). Höher = zufällig unter den guten gewählt, freier und ruhiger.</small></div>
     <div class="row s-scr"><label for="maxLen">Höchstlänge (m)</label><output for="maxLen"></output>
       <input id="maxLen" type="range" min="1" max="300" step="1" value="80"></div>
     <div class="row s-grow"><label for="dmin">Abstand im Dunkeln (mm)</label><output for="dmin"></output>
@@ -483,12 +484,12 @@ function setupScr(m){
   s.per=c*c/o.thread;s.tgt=new Float32Array(gw*gh);s.dep=new Float32Array(gw*gh);
   let tot=0,bi=0,bv=-1;
   for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let t=0,b=0;
-    for(const a of[.2,.5,.8])for(const q of[.2,.5,.8]){const x=Math.min(o.W,(gx+a)*c),y=Math.min(o.H,(gy+q)*c);t+=tone(s,x,y);b+=samp(s,s.B,x,y);if(o.edge>0)t+=o.edge*samp(s,s.E,x,y)}
+    for(const a of[.2,.5,.8])for(const q of[.2,.5,.8]){const x=Math.min(o.W,(gx+a)*c),y=Math.min(o.H,(gy+q)*c);t+=tone(s,x,y);b+=samp(s,s.B,x,y);if(o.edge>0)t+=o.edge*.5*samp(s,s.E,x,y)}
     t=Math.min(1,t/9);b/=9;if(o.white<1&&(o.inv?1-b:b)>o.white)t=0;
     const i=gy*gw+gx;s.tgt[i]=t*s.per*o.dens;tot+=s.tgt[i];if(s.tgt[i]>bv){bv=s.tgt[i];bi=i}}
   s.tot=tot||1;
   const sx=m.seed?m.seed[0]:(bi%gw+.5)*c,sy=m.seed?m.seed[1]:(Math.floor(bi/gw)+.5)*c;
-  s.rmin=o.loop;s.rmax=Math.max(o.loopMax||o.loop,o.loop*1.01);s.prog=0;s.fail=0;s.mv=0;
+  s.anch=[];s.rmin=o.loop;s.rmax=Math.max(o.loopMax||o.loop,o.loop*1.01);s.prog=0;s.fail=0;s.mv=0;
   s.x=sx;s.y=sy;s.cx=sx;s.cy=sy;s.psi=Math.random()*6.283;s.X=[sx];s.Y=[sy];
   return s;
 }
@@ -537,15 +538,23 @@ function candScr(s,big){
   for(let i=0;i<n;i++){h+=(k0+(k1-k0)*i/n)*ds;x+=Math.cos(h)*ds;y+=Math.sin(h)*ds;
     if(x<0||y<0||x>s.W||y>s.H)return null;
     const d=defScr(s,x,y);if(d>0)pos+=Math.min(d,1);else neg-=Math.max(d,-2);P[2*i]=x;P[2*i+1]=y}
-  return{P,n,h,score:(pos-(o.pen??1)*neg)/n+(o.look??.5)*blurDef(s,x,y),end:[x,y]};
+  /* Schleifen, die wieder beim Start oder an einem der letzten Ansatzpunkte landen, bündeln sich zu Kreisblüten: Abzug */
+  const ra=.5*(r0+r1);let pen=Math.max(0,1-Math.hypot(x-s.x,y-s.y)/ra);
+  for(const q of s.anch){const d=Math.hypot(x-q[0],y-q[1]);if(d<ra)pen=Math.max(pen,1-d/ra)}
+  return{P,n,h,score:(pos-(o.pen??1)*neg)/n+(o.look??.5)*blurDef(s,x,y),pen,end:[x,y]};
 }
 function stepScr(s){
   const o=s.o,K=Math.round(10+o.steer*150);
   for(let mv=0;mv<4&&!s.done;mv++){
     if(s.mv%25===0)s.prog=Math.min(1,covScr(s)/.9);if(s.mv%8===0)updBlur(s);s.mv++;
     let best=null,big=s.fail>0;
-    for(let k=0;k<K;k++){const c=candScr(s,big);if(!c)continue;c.sc=c.score+(Math.random()-.5)*o.noise*.25;if(!best||c.sc>best.sc)best=c}
-    if(!best||best.score<.03){
+    /* Auswahl: zufällig unter den guten Schwüngen (Softmax), „Zufall“ = Temperatur */
+    const cs=[];for(let k=0;k<K;k++){const c=candScr(s,big);if(c){c.sc=c.score-.35*c.pen;cs.push(c)}}
+    let top=-1e9;
+    if(cs.length){let mx=-1e9;for(const c of cs){if(c.sc>mx)mx=c.sc;if(c.score>top)top=c.score}
+      const T=Math.max(1e-4,o.noise*.08);let sum=0;for(const c of cs){c.w=Math.exp((c.sc-mx)/T);sum+=c.w}
+      let r=Math.random()*sum;for(const c of cs){r-=c.w;if(r<=0){best=c;break}}if(!best)best=cs[cs.length-1]}
+    if(!best||top<.03){
       /* nichts Lohnendes in Reichweite: Schwung nehmen, der der nächsten Stelle mit Tintenmangel am nächsten kommt */
       const t=seekScr(s);if(!t){s.done=true;break}
       s.fail++;if(s.fail>40){s.done=true;break}
@@ -555,6 +564,7 @@ function stepScr(s){
     }else s.fail=0;
     let lx=s.x,ly=s.y;
     for(let i=0;i<best.n;i++){const px=best.P[2*i],py=best.P[2*i+1],l=Math.hypot(px-lx,py-ly);depScr(s,(px+lx)/2,(py+ly)/2,l);s.len+=l;s.X.push(px);s.Y.push(py);lx=px;ly=py}
+    s.anch.push([s.x,s.y]);if(s.anch.length>8)s.anch.shift();
     s.x=s.cx=lx;s.y=s.cy=ly;s.psi=best.h;
     if(s.len>o.maxLen*1000){s.done=true;s.full=true}}
   s.it++;
@@ -1138,7 +1148,7 @@ function colorMaps(){
   const bl=boxBlur(boxBlur(g,w,h,1),w,h,1),E=new Float32Array(w*h);
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
     const gx=bl[i+1-w]+2*bl[i+1]+bl[i+1+w]-bl[i-1-w]-2*bl[i-1]-bl[i-1+w],gy=bl[i+w-1]+2*bl[i+w]+bl[i+w+1]-bl[i-w-1]-2*bl[i-w]-bl[i-w+1];E[i]=Math.min(1,Math.max(0,(Math.hypot(gx,gy)-.08)/.4))}
-  const pensOut=C.map((m,k)=>{const b=boxBlur(m,w,h,1);for(let i=0;i<w*h;i++)b[i]=1-b[i];return{B:b,E:k===key?boxBlur(E,w,h,1):null,edge:k===key}});
+  const pensOut=C.map((m,k)=>{const b=boxBlur(m,w,h,1);for(let i=0;i<w*h;i++)b[i]=1-b[i];return{B:b,E:k===key?boxBlur(boxBlur(E,w,h,3),w,h,3):null,edge:k===key}});
   return{w,h,pens:pensOut,cols:penList(),paper:$('paper').value};
 }
 function onColor(e){
@@ -1181,7 +1191,7 @@ function grayMaps(){
     const gx=bb[i+1-w]+2*bb[i+1]+bb[i+1+w]-bb[i-1-w]-2*bb[i-1]-bb[i-1+w],gy=bb[i+w-1]+2*bb[i+w]+bb[i+w+1]-bb[i-w-1]-2*bb[i-w]-bb[i-w+1];E[i]=Math.hypot(gx,gy)}
   /* nur scharfe Übergänge zählen als Kontur, weiche Verläufe nicht */
   for(let i=0;i<w*h;i++)E[i]=Math.min(1,Math.max(0,(E[i]-.08)/.4));
-  return{w,h,B,E:boxBlur(E,w,h,1)};
+  return{w,h,B,E:isScr()?boxBlur(boxBlur(E,w,h,3),w,h,3):boxBlur(E,w,h,1)};
 }
 let lplay=0;
 function stopLPlay(){if(lplay)cancelAnimationFrame(lplay);lplay=0;$('lplay').textContent='Entstehung abspielen'}
